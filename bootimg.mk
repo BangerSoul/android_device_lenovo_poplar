@@ -15,7 +15,7 @@ ifneq ($(strip $(TARGET_NO_KERNEL)),true)
 $(foreach b,$(INSTALLED_BOOTIMAGE_TARGET), $(eval $(call add-dependency,$(b),$(call bootimage-to-kernel,$(b)))))
 
 define build_poplar_boot_unpacked
-	$(MKBOOTIMG) --kernel $(2) $(INTERNAL_BOOTIMAGE_ARGS) $(INTERNAL_MKBOOTIMG_VERSION_ARGS) $(BOARD_MKBOOTIMG_ARGS) --output $(1)
+	$(MKBOOTIMG) --kernel $(strip $(2)) $(INTERNAL_BOOTIMAGE_ARGS) $(INTERNAL_MKBOOTIMG_VERSION_ARGS) $(BOARD_MKBOOTIMG_ARGS) --output $(1)
 	@cur_sz=$$(stat -c %s $(1)); \
 	if [ $$cur_sz -gt $(POPLAR_BOOT_VBMETA_OFFSET) ]; then \
 		echo "ERROR: $(1) ($$cur_sz B) exceeds LK 0xDE3000 boundary ($(POPLAR_BOOT_VBMETA_OFFSET) B)" >&2; \
@@ -26,32 +26,32 @@ endef
 
 ifeq ($(BOARD_AVB_ENABLE),true)
 define build_poplar_boot_avb
-	$(call build_poplar_boot_unpacked,$(1),$(2))
+	$(call build_poplar_boot_unpacked,$(1),$(strip $(2)))
 	$(AVBTOOL) add_hash_footer \
 		--image $(1) \
 		$(call get-partition-size-argument,$(call get-bootimage-partition-size,$(1),boot)) \
-		--salt `sha256sum "$(2)" | cut -d " " -f 1` \
+		--salt `sha256sum "$(strip $(2))" | cut -d " " -f 1` \
 		--partition_name boot $(INTERNAL_AVB_BOOT_SIGNING_ARGS) \
 		$(BOARD_AVB_BOOT_ADD_HASH_FOOTER_ARGS)
 endef
 
 $(INSTALLED_BOOTIMAGE_TARGET): $(MKBOOTIMG) $(AVBTOOL) $(INTERNAL_BOOTIMAGE_FILES) $(BOARD_AVB_BOOT_KEY_PATH) $(BOOTIMAGE_EXTRA_DEPS)
 	$(call pretty,"Target LK-aligned boot image: $@")
-	$(call build_poplar_boot_avb,$@,$(call bootimage-to-kernel,$@))
+	$(call build_poplar_boot_avb,$@,$(strip $(call bootimage-to-kernel,$@)))
 
 .PHONY: bootimage-nodeps
 bootimage-nodeps: $(MKBOOTIMG) $(AVBTOOL) $(BOARD_AVB_BOOT_KEY_PATH)
 	@echo "make $@: ignoring dependencies"
-	$(foreach b,$(INSTALLED_BOOTIMAGE_TARGET),$(call build_poplar_boot_avb,$(b),$(call bootimage-to-kernel,$(b))))
+	$(foreach b,$(INSTALLED_BOOTIMAGE_TARGET),$(call build_poplar_boot_avb,$(b),$(strip $(call bootimage-to-kernel,$(b)))))
 else
 $(INSTALLED_BOOTIMAGE_TARGET): $(MKBOOTIMG) $(INTERNAL_BOOTIMAGE_FILES) $(BOOTIMAGE_EXTRA_DEPS)
 	$(call pretty,"Target LK-aligned boot image: $@")
-	$(call build_poplar_boot_unpacked,$@,$(call bootimage-to-kernel,$@))
+	$(call build_poplar_boot_unpacked,$@,$(strip $(call bootimage-to-kernel,$@)))
 
 .PHONY: bootimage-nodeps
 bootimage-nodeps: $(MKBOOTIMG)
 	@echo "make $@: ignoring dependencies"
-	$(foreach b,$(INSTALLED_BOOTIMAGE_TARGET),$(call build_poplar_boot_unpacked,$(b),$(call bootimage-to-kernel,$(b))))
+	$(foreach b,$(INSTALLED_BOOTIMAGE_TARGET),$(call build_poplar_boot_unpacked,$(b),$(strip $(call bootimage-to-kernel,$(b)))))
 endif
 
 $(call declare-container-license-metadata,$(INSTALLED_BOOTIMAGE_TARGET),SPDX-license-identifier-GPL-2.0-only SPDX-license-identifier-Apache-2.0,restricted notice,$(BUILD_SYSTEM)/LINUX_KERNEL_COPYING build/soong/licenses/LICENSE,"Boot Image",boot)
