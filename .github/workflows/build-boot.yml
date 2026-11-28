@@ -202,7 +202,7 @@ jobs:
             prebuilts/clang/host/linux-x86/clang-r475365b \
             prebuilts/clang/host/linux-x86/clang-r450784e \
             prebuilts/android-emulator
-          sudo fallocate -l 8G /ci-swapfile || sudo dd if=/dev/zero of=/ci-swapfile bs=1M count=8192 status=none
+          sudo fallocate -l 16G /ci-swapfile || sudo dd if=/dev/zero of=/ci-swapfile bs=1M count=16384 status=none
           sudo chmod 600 /ci-swapfile
           sudo mkswap /ci-swapfile
           sudo swapon /ci-swapfile
@@ -235,6 +235,7 @@ jobs:
           export LC_ALL=C
           export ALLOW_MISSING_DEPENDENCIES=true
           export GOGC=50
+          export GOMAXPROCS=2
           set +e +u
           set +o pipefail
           source build/envsetup.sh
@@ -247,7 +248,7 @@ jobs:
           ((lunch_rc == 0)) || exit "$lunch_rc"
           (
             while true; do
-              sleep 180
+              sleep 120
               echo "[ci-mon $(date -u +%H:%M:%SZ)] disk=$(df -h / | awk 'NR==2{print $4"/"$2" ("$5")"}') mem=$(free -m | awk '/Mem:/{print $3"/"$2"M"}') swap=$(free -m | awk '/Swap:/{print $3"/"$2"M"}')"
             done
           ) &
