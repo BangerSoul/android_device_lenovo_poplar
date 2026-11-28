@@ -1,5 +1,16 @@
 name: Build Poplar Boot & Vendor Boot Images (lineage-21.0)
 
+# ── Namespace Free-Trial / Budget Rules ────────────────────────────────────────
+# Plan: Namespace Developer (30-day free trial, max 8x16 = 8 vCPU / 16 GB RAM /
+#       95 GB disk; 32 vCPU total Linux concurrency across active jobs).
+# Rules enforced below:
+#   1. Default runner: Namespace 8x16 (`nscloud-ubuntu-24.04-amd64-8x16-with-features`)
+#      + scratch mount (`/namespace/scratch/swapfile`).
+#   2. `timeout-minutes: 170` — stays under the 180-min (3h) Developer trial cap.
+#   3. `concurrency: cancel-in-progress: true` — supersedes overlapping push/dispatch runs.
+#   4. Fallback: `workflow_dispatch runner='github-free'` runs on public `ubuntu-24.04`.
+# ──────────────────────────────────────────────────────────────────────────────
+
 on:
   workflow_dispatch:
     inputs:
@@ -7,6 +18,14 @@ on:
         description: "Release tag holding unchanged alpha super/dlkm partitions"
         required: false
         default: "lineage-21.0-20261127-alpha"
+      runner:
+        description: "Runner backend (namespace-8x16 trial default, github-free public fallback)"
+        required: false
+        type: choice
+        default: namespace-8x16
+        options:
+          - namespace-8x16
+          - github-free
   push:
     branches:
       - lineage-21.0
@@ -27,9 +46,9 @@ concurrency:
 
 jobs:
   build_boot_images:
-    name: Build Boot + Init Boot + Vendor Boot (lineage-21.0)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 300
+    name: Build Boot + Init Boot + Vendor Boot (${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.runner) || 'namespace-8x16' }})
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.runner == 'github-free') && fromJSON('["ubuntu-24.04"]') || fromJSON('["nscloud-ubuntu-24.04-amd64-8x16-with-features", "namespace-features:container.privileged=true;container.mount-scratch=true"]') }}
+    timeout-minutes: 170
 
     steps:
       - name: Free runner disk space
@@ -202,12 +221,20 @@ jobs:
             prebuilts/clang/host/linux-x86/clang-r475365b \
             prebuilts/clang/host/linux-x86/clang-r450784e \
             prebuilts/android-emulator
-          sudo fallocate -l 16G /ci-swapfile || sudo dd if=/dev/zero of=/ci-swapfile bs=1M count=16384 status=none
-          sudo chmod 600 /ci-swapfile
-          sudo mkswap /ci-swapfile
-          sudo swapon /ci-swapfile
+          SWAP_TARGET="/ci-swapfile"
+          SWAP_SIZE_MB=16384
+          if [ -d /namespace/scratch ]; then
+            SWAP_TARGET="/namespace/scratch/swapfile"
+            SWAP_SIZE_MB=12288
+          fi
+          if [ ! -f "$SWAP_TARGET" ]; then
+            sudo fallocate -l "${SWAP_SIZE_MB}M" "$SWAP_TARGET" || sudo dd if=/dev/zero of="$SWAP_TARGET" bs=1M count="$SWAP_SIZE_MB" status=none
+            sudo chmod 600 "$SWAP_TARGET"
+            sudo mkswap "$SWAP_TARGET"
+          fi
+          sudo swapon "$SWAP_TARGET" || echo "WARN: swapon unavailable on this runner; continuing with physical RAM"
           sudo sysctl -w vm.swappiness=10 || true
-          df -h
+          df -h / /namespace/scratch 2>/dev/null || df -h
           free -h
 
       - name: Stage poplar device, vendor, kernel, and MediaTek trees
@@ -257,7 +284,11 @@ jobs:
           (
             renice -n 10 "$BASHPID" >/dev/null 2>&1 || true
             ionice -c 2 -n 7 -p "$BASHPID" >/dev/null 2>&1 || true
-            m -j2 bootimage initbootimage vendorbootimage avbtool unpack_bootimg
+            BUILD_JOBS=2
+            if [ "$(nproc)" -ge 8 ]; then
+              BUILD_JOBS=4
+            fi
+            m -j"$BUILD_JOBS" bootimage initbootimage vendorbootimage avbtool unpack_bootimg
           )
           build_rc=$?
           pkill -P "$MON_PID" 2>/dev/null || true

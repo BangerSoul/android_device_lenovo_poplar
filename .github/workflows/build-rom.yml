@@ -96,11 +96,11 @@ jobs:
             SWAP_TARGET="/namespace/scratch/swapfile"
           fi
           if [ ! -f "$SWAP_TARGET" ]; then
-            sudo fallocate -l 4G "$SWAP_TARGET" || sudo dd if=/dev/zero of="$SWAP_TARGET" bs=1M count=4096 status=none
+            sudo fallocate -l 8G "$SWAP_TARGET" || sudo dd if=/dev/zero of="$SWAP_TARGET" bs=1M count=8192 status=none
             sudo chmod 600 "$SWAP_TARGET"
             sudo mkswap "$SWAP_TARGET"
-            sudo swapon "$SWAP_TARGET" || echo "WARN: swapon unavailable; continuing with physical RAM"
           fi
+          sudo swapon "$SWAP_TARGET" || echo "WARN: swapon unavailable; continuing with physical RAM"
           sudo sysctl -w vm.swappiness=20 || true
           df -h / /namespace/scratch 2>/dev/null || df -h
           free -h
@@ -242,6 +242,7 @@ jobs:
           export LC_ALL=C
           export SKIP_ABI_CHECKS=true
           export GOGC=50
+          export GOMAXPROCS=2
           LUNCH_VARIANT="${{ github.event.inputs.lunch_variant || 'userdebug' }}"
           BUILD_INPUT="${{ github.event.inputs.target || 'boot-images' }}"
           if [ "$BUILD_INPUT" = "bacon" ]; then
@@ -273,8 +274,16 @@ jobs:
           # Apply priority to current shell so bash function `m` runs directly
           renice -n 10 -p $$ >/dev/null 2>&1 || true
           ionice -c 2 -n 7 -p $$ >/dev/null 2>&1 || true
+          MEM_GB=$(awk '/MemTotal:/ {printf "%d", $2/1024/1024}' /proc/meminfo 2>/dev/null || echo 16)
+          if [ "$MEM_GB" -ge 28 ]; then
+            BUILD_JOBS="$(nproc)"
+          elif [ "$(nproc)" -ge 8 ]; then
+            BUILD_JOBS=4
+          else
+            BUILD_JOBS=2
+          fi
           # shellcheck disable=SC2086
-          m -j"$(nproc)" $BUILD_TARGETS
+          m -j"$BUILD_JOBS" $BUILD_TARGETS
           build_rc=$?
 
           kill "$MON_PID" 2>/dev/null || true
