@@ -319,6 +319,14 @@ jobs:
             "$AVBTOOL" info_image --image "$ART_DIR/vendor_boot.img"
             "$AVBTOOL" verify_image --image "$ART_DIR/vendor_boot.img"
             echo ""
+            LZ4_BIN="prebuilts/kernel-build-tools/linux-x86/bin/lz4"
+            for rdisk in vendor_ramdisk00 vendor_ramdisk01; do
+              echo "=== $rdisk contents check ==="
+              "$LZ4_BIN" -dc "/tmp/alpha_dl/up_vboot/$rdisk" | cpio -t 2>/dev/null > "/tmp/alpha_dl/${rdisk}.list"
+              grep -E '^(first_stage_ramdisk/fstab|lib/modules/modules\.|lib/modules/(mtk_wdt|mtk-mmc|mediatek-drm|musb_hdrc|lct_tp)\.ko|init\.recovery\.mt)' "/tmp/alpha_dl/${rdisk}.list" || true
+            done
+            "$LZ4_BIN" -dc /tmp/alpha_dl/up_vboot/vendor_ramdisk01 | cpio -i --to-stdout init.recovery.mt8786.rc > /tmp/alpha_dl/init.recovery.mt8786.rc 2>/dev/null
+            echo ""
             echo "=== vbmeta.img info ==="
             "$AVBTOOL" info_image --image "$ART_DIR/vbmeta.img"
           } | tee "$ART_DIR/verify_report.txt"
@@ -331,6 +339,22 @@ jobs:
           grep -qE '^boot image header version: 4$' "$ART_DIR/verify_report.txt"
           grep -qE '^dtb size: 147560$' "$ART_DIR/verify_report.txt"
           grep -qE 'name: recovery$' "$ART_DIR/verify_report.txt"
+          for rdisk in vendor_ramdisk00 vendor_ramdisk01; do
+            for req in \
+              'lib/modules/modules.load' \
+              'lib/modules/modules.load.recovery' \
+              'lib/modules/modules.dep' \
+              'lib/modules/mtk_wdt.ko' \
+              'lib/modules/mtk-mmc.ko' \
+              'lib/modules/mediatek-drm.ko' \
+              'lib/modules/musb_hdrc.ko' \
+              'first_stage_ramdisk/fstab.mt6768' \
+              'first_stage_ramdisk/fstab.mt8786'; do
+              grep -qx "$req" "/tmp/alpha_dl/${rdisk}.list"
+            done
+          done
+          grep -q 'service watchdogd' /tmp/alpha_dl/init.recovery.mt8786.rc
+          grep -q 'cmode 2' /tmp/alpha_dl/init.recovery.mt8786.rc
 
           (cd "$ART_DIR" && sha256sum boot.img init_boot.img vendor_boot.img vbmeta.img > SHA256SUMS.txt)
           cat "$ART_DIR/SHA256SUMS.txt"

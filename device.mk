@@ -39,31 +39,25 @@ PRODUCT_COPY_FILES += \
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/etc/fstab.mt8786:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.mt8786 \
     $(LOCAL_PATH)/rootdir/etc/fstab.mt8786:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/first_stage_ramdisk/fstab.mt8786 \
+    $(LOCAL_PATH)/rootdir/etc/fstab.mt8786:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/first_stage_ramdisk/fstab.mt6768 \
     $(LOCAL_PATH)/rootdir/etc/fstab.mt8786:$(TARGET_COPY_OUT_RECOVERY)/root/first_stage_ramdisk/fstab.mt8786 \
+    $(LOCAL_PATH)/rootdir/etc/fstab.mt8786:$(TARGET_COPY_OUT_RECOVERY)/root/first_stage_ramdisk/fstab.mt6768 \
     $(LOCAL_PATH)/rootdir/etc/init.mt8786.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.mt8786.rc \
     $(LOCAL_PATH)/rootdir/etc/init.target.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.target.rc \
     $(LOCAL_PATH)/rootdir/etc/init.connectivity.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.connectivity.rc \
-    $(LOCAL_PATH)/rootdir/etc/ueventd.mt6768.rc:$(TARGET_COPY_OUT_VENDOR)/etc/ueventd.rc
+    $(LOCAL_PATH)/rootdir/etc/ueventd.mt6768.rc:$(TARGET_COPY_OUT_VENDOR)/etc/ueventd.rc \
+    $(LOCAL_PATH)/rootdir/etc/ueventd.mt6768.rc:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/etc/ueventd.rc
 
-# Recovery Init Scripts (ConfigFS musb-hdrc USB, Backlight Floor & Module Loading)
+# Recovery Init Scripts (ConfigFS musb-hdrc USB, Backlight Floor & Watchdogd)
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/recovery/root/init.recovery.mt8786.rc:$(TARGET_COPY_OUT_RECOVERY)/root/init.recovery.mt8786.rc \
     $(LOCAL_PATH)/recovery/root/init.recovery.mt6768.rc:$(TARGET_COPY_OUT_RECOVERY)/root/init.recovery.mt6768.rc
 
-# Stage Touch, DVFS & Thermal Modules into Vendor Ramdisk and Recovery Ramdisk
-ifneq ($(wildcard vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/hx83102e.ko),)
+# Stage First-Stage & Recovery Kernel Modules (GKI 6.6.82 ABI + modules.{load,load.recovery,dep,alias,softdep})
+PREBUILT_RAMDISK_MODULES_DIR := $(LOCAL_PATH)/prebuilt/modules
 PRODUCT_COPY_FILES += \
-    vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/hx83102e.ko:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/lib/modules/hx83102e.ko \
-    vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/jd9366ts.ko:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/lib/modules/jd9366ts.ko \
-    vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/nt36523h.ko:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/lib/modules/nt36523h.ko \
-    vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/CPU_DVFS.ko:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/lib/modules/CPU_DVFS.ko \
-    vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/thermal_monitor.ko:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/lib/modules/thermal_monitor.ko \
-    vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/hx83102e.ko:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib/modules/hx83102e.ko \
-    vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/jd9366ts.ko:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib/modules/jd9366ts.ko \
-    vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/nt36523h.ko:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib/modules/nt36523h.ko \
-    vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/CPU_DVFS.ko:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib/modules/CPU_DVFS.ko \
-    vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/thermal_monitor.ko:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib/modules/thermal_monitor.ko
-endif
+    $(foreach mod,$(sort $(wildcard $(PREBUILT_RAMDISK_MODULES_DIR)/*.ko $(PREBUILT_RAMDISK_MODULES_DIR)/modules.*)),$(mod):$(TARGET_COPY_OUT_VENDOR_RAMDISK)/lib/modules/$(notdir $(mod))) \
+    $(foreach mod,$(sort $(wildcard $(PREBUILT_RAMDISK_MODULES_DIR)/*.ko $(PREBUILT_RAMDISK_MODULES_DIR)/modules.*)),$(mod):$(TARGET_COPY_OUT_RECOVERY)/root/lib/modules/$(notdir $(mod)))
 
 ifneq ($(wildcard vendor/lenovo/poplar/proprietary/vendor/bin/teei_daemon),)
 PRODUCT_COPY_FILES += \

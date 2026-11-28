@@ -142,6 +142,14 @@ on charger
     chown system system /sys/class/leds/lcd-backlight/brightness
     start vendor.light-default
 
+# Set watchdog timer to 30 seconds and pet it every 10 seconds to get a 20 second margin
+service watchdogd /system/bin/watchdogd 10 20
+    class core
+    user root
+    group root
+    oneshot
+    seclabel u:r:watchdogd:s0
+
 # Userspace fastbootd service & recovery USB gadget support (Boot v4 vendor_boot Entry 1)
 service fastbootd /system/bin/fastbootd
     class core
