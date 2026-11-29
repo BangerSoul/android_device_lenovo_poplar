@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 170
 
     steps:
-      - name: Free runner disk and prepare bounded swap
+      - name: Free runner disk and install build dependencies
         run: |
           sudo rm -rf \
             /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/share/swift \
@@ -45,18 +45,6 @@ jobs:
             squashfs-tools xsltproc zip zlib1g-dev python3 python-is-python3 cpio
           sudo apt-get clean
           sudo rm -rf /var/lib/apt/lists/*
-          git lfs install
-          SWAP_TARGET="/ci-swapfile"
-          if [ -d /namespace/scratch ]; then
-            SWAP_TARGET="/namespace/scratch/swapfile"
-          fi
-          if [ ! -f "$SWAP_TARGET" ]; then
-            sudo fallocate -l 8G "$SWAP_TARGET" || sudo dd if=/dev/zero of="$SWAP_TARGET" bs=1M count=8192 status=none
-            sudo chmod 600 "$SWAP_TARGET"
-            sudo mkswap "$SWAP_TARGET"
-          fi
-          sudo swapon "$SWAP_TARGET" || echo "WARN: swap unavailable; using physical RAM"
-          sudo sysctl -w vm.swappiness=20 || true
           df -h / /namespace/scratch 2>/dev/null || df -h
           free -h
           nproc
@@ -81,48 +69,58 @@ jobs:
           mkdir -p "$HOME/work" && cd "$HOME/work"
           repo init --depth=1 \
             -u https://github.com/LineageOS/android.git -b lineage-21.0 \
-            --groups=default,-darwin,-cts,-notdefault --git-lfs
+            --groups=default,-darwin,-cts,-notdefault
           mkdir -p .repo/local_manifests
+          curl -fsSL \
+            https://raw.githubusercontent.com/minimal-manifest-twrp/platform_manifest_twrp_aosp/twrp-14.1/remove-minimal.xml \
+            -o /tmp/remove-minimal.xml
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
           from pathlib import Path
 
-          root = ET.Element("manifest")
-          seen = set()
+          rm_tree = ET.parse("/tmp/remove-minimal.xml")
+          rm_root = rm_tree.getroot()
+          keep_aosp = {"hardware/google/interfaces", "hardware/google/pixel", "hardware/mediatek"}
+          for element in list(rm_root.findall("remove-project")):
+              if element.get("path") in keep_aosp or element.get("name") in keep_aosp:
+                  rm_root.remove(element)
+              else:
+                  element.set("optional", "true")
 
-          def remove(path):
-              if path not in seen:
-                  seen.add(path)
-                  ET.SubElement(root, "remove-project", {"path": path, "optional": "true"})
+          keep_lineage = {
+              "android", "device/lineage/sepolicy", "hardware/lineage/compat",
+              "hardware/lineage/interfaces", "hardware/lineage/livedisplay", "lineage-sdk",
+              "packages/apps/FMRadio", "packages/resources/devicesettings", "external/bash",
+              "external/exfatprogs", "external/htop", "external/libncurses", "external/nano",
+              "external/ntfs-3g", "external/openssh", "external/rsync", "external/tinyxml",
+              "prebuilts/kernel-build-tools", "prebuilts/tools-lineage", "vendor/lineage",
+          }
+          paths = {e.get("path") for e in rm_root.findall("remove-project") if e.get("path")}
+          names = {e.get("name") for e in rm_root.findall("remove-project") if e.get("name")}
+          lineage_manifest = Path(".repo/manifests/snippets/lineage.xml")
+          if lineage_manifest.is_file():
+              for project in ET.parse(lineage_manifest).getroot().findall("project"):
+                  path = project.get("path", project.get("name"))
+                  name = project.get("name")
+                  if path in keep_lineage or path in paths or name in names:
+                      continue
+                  element = ET.SubElement(rm_root, "remove-project", {"optional": "true"})
+                  if project.get("path"):
+                      element.set("path", path)
+                  else:
+                      element.set("name", name)
 
           for path in (
-              "cts", "prebuilts/abi-dumps/ndk", "prebuilts/abi-dumps/platform",
-              "prebuilts/abi-dumps/vndk", "prebuilts/android-emulator",
-              "prebuilts/qemu-kernel", "prebuilts/gradle-plugin",
-              "prebuilts/clang/kernel/linux-x86/clang-r416183b",
-              "prebuilts/gcc/linux-x86/host/x86_64-w64-mingw32-4.8",
-              "external/deqp", "external/deqp-deps", "device/google/atv",
-              "device/google_car", "device/google/cuttlefish",
-              "device/google/cuttlefish_prebuilts", "device/google/cuttlefish_vmm",
-              "device/generic/car", "device/generic/goldfish",
-              "device/generic/goldfish-opengl", "device/generic/mini-emulator-arm64",
-              "device/generic/mini-emulator-armv7-a-neon", "device/generic/mini-emulator-x86",
-              "device/generic/mini-emulator-x86_64", "device/generic/uml",
-              "device/generic/x86", "device/generic/x86_64", "device/generic/vulkan-cereal",
+              "prebuilts/abi-dumps/ndk", "prebuilts/abi-dumps/platform",
+              "prebuilts/abi-dumps/vndk", "prebuilts/clang/kernel/linux-x86/clang-r416183b",
+              "prebuilts/gradle-plugin", "cts",
           ):
-              remove(path)
+              if path not in paths:
+                  ET.SubElement(rm_root, "remove-project", {"path": path, "optional": "true"})
 
-          for manifest in (Path(".repo/manifests/default.xml"), Path(".repo/manifests/snippets/lineage.xml")):
-              if not manifest.is_file():
-                  continue
-              for project in ET.parse(manifest).getroot().findall("project"):
-                  path = project.get("path") or project.get("name") or ""
-                  if path.startswith(("device/qcom/", "hardware/qcom/", "hardware/qcom-caf/")) and path != "hardware/qcom-caf/common":
-                      remove(path)
-
-          ET.indent(root, space="    ")
-          ET.ElementTree(root).write(".repo/local_manifests/prune-unused.xml", encoding="utf-8", xml_declaration=True)
-          print("Pre-sync pruned projects:", len(seen))
+          ET.indent(rm_root, space="    ")
+          rm_tree.write(".repo/local_manifests/prune-unused.xml", encoding="utf-8", xml_declaration=True)
+          print("Pre-sync remove-project entries:", len(rm_root.findall("remove-project")))
           PY
           repo sync -c -j8 --no-tags --no-clone-bundle --force-sync --optimized-fetch
           echo "Disk after repo sync:"
@@ -140,6 +138,25 @@ jobs:
             prebuilts/clang/host/linux-x86/clang-r450784e
           echo "Disk after prune:"
           df -h / /namespace/scratch 2>/dev/null || df -h
+
+      - name: Add scratch swap after source pruning
+        run: |
+          SWAP_TARGET="/ci-swapfile"
+          SWAP_SIZE_GB=8
+          if [ -d /namespace/scratch ]; then
+            SWAP_TARGET="/namespace/scratch/swapfile"
+            SWAP_SIZE_GB=12
+          fi
+          if [ ! -f "$SWAP_TARGET" ]; then
+            sudo fallocate -l "${SWAP_SIZE_GB}G" "$SWAP_TARGET" || \
+              sudo dd if=/dev/zero of="$SWAP_TARGET" bs=1M count="$((SWAP_SIZE_GB * 1024))" status=none
+            sudo chmod 600 "$SWAP_TARGET"
+            sudo mkswap "$SWAP_TARGET"
+          fi
+          sudo swapon "$SWAP_TARGET" || echo "WARN: scratch swap unavailable; using physical RAM"
+          sudo sysctl -w vm.swappiness=20 || true
+          df -h / /namespace/scratch 2>/dev/null || df -h
+          free -h
 
       - name: Stage poplar device, vendor, kernel, and MediaTek trees
         run: |
