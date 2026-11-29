@@ -157,6 +157,7 @@ jobs:
               if "if libModule == nil" not in source and needle in source:
                   path.write_text(source.replace(needle, guard, 1))
                   print("Applied pruned-build Ravenwood guard")
+          PY
           echo "Disk after prune:"
           df -h / /namespace/scratch 2>/dev/null || df -h
 
