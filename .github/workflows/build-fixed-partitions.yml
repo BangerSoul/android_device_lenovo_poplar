@@ -82,7 +82,8 @@ jobs:
           rm_root = rm_tree.getroot()
           keep_aosp = {
               "hardware/google/interfaces", "hardware/google/pixel", "hardware/mediatek",
-              "external/vixl", "external/cpu_features", "external/speex", "system/media",
+              "external/vixl", "external/cpu_features", "external/speex",
+              "external/flatbuffers", "system/media",
           }
           for element in list(rm_root.findall("remove-project")):
               if element.get("path") in keep_aosp or element.get("name") in keep_aosp:
@@ -99,6 +100,7 @@ jobs:
               "external/vixl",
               "external/cpu_features",
               "external/speex",
+              "external/flatbuffers",
               "system/media",
               "prebuilts/kernel-build-tools", "prebuilts/tools-lineage", "vendor/lineage",
           }
