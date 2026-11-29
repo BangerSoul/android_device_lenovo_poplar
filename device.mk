@@ -53,6 +53,15 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/recovery/root/init.recovery.mt8786.rc:$(TARGET_COPY_OUT_RECOVERY)/root/init.recovery.mt8786.rc \
     $(LOCAL_PATH)/recovery/root/init.recovery.mt6768.rc:$(TARGET_COPY_OUT_RECOVERY)/root/init.recovery.mt6768.rc
 
+# Himax touchscreen firmware must be available before first-stage init mounts /vendor.
+PRODUCT_COPY_FILES += \
+    vendor/lenovo/poplar/proprietary/vendor/firmware/Hx83102e_firmware.bin:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/firmware/Hx83102e_firmware.bin \
+    vendor/lenovo/poplar/proprietary/vendor/firmware/Hx83102e_firmware_COSTDOWN.bin:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/firmware/Hx83102e_firmware_COSTDOWN.bin \
+    vendor/lenovo/poplar/proprietary/vendor/firmware/Hx83102e_mpfw.bin:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/firmware/Hx83102e_mpfw.bin \
+    vendor/lenovo/poplar/proprietary/vendor/firmware/Hx83102e_mpfw_COSTDOWN.bin:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/firmware/Hx83102e_mpfw_COSTDOWN.bin \
+    vendor/lenovo/poplar/proprietary/vendor/firmware/hx83102e_criteria.csv:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/firmware/hx83102e_criteria.csv \
+    vendor/lenovo/poplar/proprietary/vendor/firmware/hx83102e_criteria_costdown.csv:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/firmware/hx83102e_criteria_costdown.csv
+
 # Stage First-Stage & Recovery Kernel Modules (GKI 6.6.82 ABI + modules.{load,load.recovery,dep,alias,softdep})
 PREBUILT_RAMDISK_MODULES_DIR := $(LOCAL_PATH)/prebuilt/modules
 PRODUCT_COPY_FILES += \
