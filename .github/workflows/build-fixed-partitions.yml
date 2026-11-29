@@ -82,7 +82,7 @@ jobs:
           rm_root = rm_tree.getroot()
           keep_aosp = {
               "hardware/google/interfaces", "hardware/google/pixel", "hardware/mediatek",
-              "external/vixl",
+              "external/vixl", "external/cpu_features",
           }
           for element in list(rm_root.findall("remove-project")):
               if element.get("path") in keep_aosp or element.get("name") in keep_aosp:
@@ -97,6 +97,7 @@ jobs:
               "external/exfatprogs", "external/htop", "external/libncurses", "external/nano",
               "external/ntfs-3g", "external/openssh", "external/rsync", "external/tinyxml",
               "external/vixl",
+              "external/cpu_features",
               "prebuilts/kernel-build-tools", "prebuilts/tools-lineage", "vendor/lineage",
           }
           paths = {e.get("path") for e in rm_root.findall("remove-project") if e.get("path")}
@@ -220,7 +221,7 @@ jobs:
           (
             while true; do
               sleep 180
-              echo "[ci-mon $(date -u +%H:%M:%SZ)] disk=$(df -h / | awk 'NR==2{print $4\"/\"$2\" (\"$5\")\"}') mem=$(free -m | awk '/Mem:/{print $3\"/\"$2\"M\"}') swap=$(free -m | awk '/Swap:/{print $3\"/\"$2\"M\"}')"
+              echo "[ci-mon $(date -u +%H:%M:%SZ)] disk=$(df -h / | awk 'NR==2 { printf "%s/%s (%s)", $4, $2, $5 }') mem=$(free -m | awk '/Mem:/{printf "%s/%sM", $3, $2}') swap=$(free -m | awk '/Swap:/{printf "%s/%sM", $3, $2}')"
             done
           ) &
           MON_PID=$!
