@@ -80,7 +80,10 @@ jobs:
 
           rm_tree = ET.parse("/tmp/remove-minimal.xml")
           rm_root = rm_tree.getroot()
-          keep_aosp = {"hardware/google/interfaces", "hardware/google/pixel", "hardware/mediatek"}
+          keep_aosp = {
+              "hardware/google/interfaces", "hardware/google/pixel", "hardware/mediatek",
+              "external/vixl",
+          }
           for element in list(rm_root.findall("remove-project")):
               if element.get("path") in keep_aosp or element.get("name") in keep_aosp:
                   rm_root.remove(element)
@@ -93,6 +96,7 @@ jobs:
               "packages/apps/FMRadio", "packages/resources/devicesettings", "external/bash",
               "external/exfatprogs", "external/htop", "external/libncurses", "external/nano",
               "external/ntfs-3g", "external/openssh", "external/rsync", "external/tinyxml",
+              "external/vixl",
               "prebuilts/kernel-build-tools", "prebuilts/tools-lineage", "vendor/lineage",
           }
           paths = {e.get("path") for e in rm_root.findall("remove-project") if e.get("path")}
