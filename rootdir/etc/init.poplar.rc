@@ -1,0 +1,8 @@
+# Device-specific init hooks for Lenovo TB311FU (poplar).
+
+# The stock MTK init.mt8786.rc waits for this property during post-fs-data.
+# Set it here as the stock init does so that post-fs-data can complete.
+on early-init
+    setprop vendor.all.modules.ready 1
+
+import /vendor/etc/init/hw/init.target.rc
