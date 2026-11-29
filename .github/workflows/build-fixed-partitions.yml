@@ -136,6 +136,27 @@ jobs:
             prebuilts/clang/host/linux-x86/clang-r487747c \
             prebuilts/clang/host/linux-x86/clang-r475365b \
             prebuilts/clang/host/linux-x86/clang-r450784e
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("build/soong/java/ravenwood.go")
+          if path.is_file():
+              source = path.read_text()
+              needle = "\t\tlibModule := ctx.GetDirectDepWithTag(lib, ravenwoodLibContentTag)\n"
+              guard = (
+                  needle
+                  + "\t\tif libModule == nil {\n"
+                  + "\t\t\tif ctx.Config().AllowMissingDependencies() {\n"
+                  + "\t\t\t\tctx.AddMissingDependencies([]string{lib})\n"
+                  + "\t\t\t} else {\n"
+                  + '\t\t\t\tctx.PropertyErrorf("lib", "missing dependency %q", lib)\n'
+                  + "\t\t\t}\n"
+                  + "\t\t\tcontinue\n"
+                  + "\t\t}\n"
+              )
+              if "if libModule == nil" not in source and needle in source:
+                  path.write_text(source.replace(needle, guard, 1))
+                  print("Applied pruned-build Ravenwood guard")
           echo "Disk after prune:"
           df -h / /namespace/scratch 2>/dev/null || df -h
 
@@ -180,7 +201,7 @@ jobs:
       - name: Build only fixed partitions
         run: |
           cd "$HOME/work"
-          export LC_ALL=C SKIP_ABI_CHECKS=true GOGC=50 GOMAXPROCS=2
+          export LC_ALL=C SKIP_ABI_CHECKS=true ALLOW_MISSING_DEPENDENCIES=true GOGC=50 GOMAXPROCS=2
           set +e +u
           set +o pipefail
           source build/envsetup.sh
