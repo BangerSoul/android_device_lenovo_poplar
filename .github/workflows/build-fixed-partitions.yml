@@ -84,6 +84,7 @@ jobs:
               "hardware/google/interfaces", "hardware/google/pixel", "hardware/mediatek",
               "external/vixl", "external/cpu_features", "external/speex",
               "external/flatbuffers", "system/media",
+              "frameworks/opt/net/wifi",
           }
           for element in list(rm_root.findall("remove-project")):
               if element.get("path") in keep_aosp or element.get("name") in keep_aosp:
