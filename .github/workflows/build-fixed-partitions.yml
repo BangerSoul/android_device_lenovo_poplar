@@ -99,6 +99,7 @@ jobs:
               "external/libsrtp2",
               "external/libaom",
               "hardware/ril",
+              "external/nanopb-c",
           }
           for element in list(rm_root.findall("remove-project")):
               if element.get("path") in keep_aosp or element.get("name") in keep_aosp:
