@@ -300,16 +300,26 @@ jobs:
           test "$(stat -c %s "$ART_DIR/boot.img")" -eq 33554432
           test "$(stat -c %s "$ART_DIR/init_boot.img")" -eq 8388608
           test "$(stat -c %s "$ART_DIR/vendor_boot.img")" -eq 67108864
-          for img in vbmeta_vendor.img vbmeta.img; do
-            "$AVBTOOL" info_image --image "$ART_DIR/$img" >> "$ART_DIR/avb-info.txt"
-            "$AVBTOOL" verify_image --image "$ART_DIR/$img"
-          done
+          mkdir -p /tmp/avb_verify
+          ln -sf /tmp/alpha_fixed/*.img /tmp/avb_verify/
+          ln -sf "$ART_DIR"/*.img /tmp/avb_verify/
+          "$AVBTOOL" info_image --image "$ART_DIR/vbmeta_vendor.img" >> "$ART_DIR/avb-info.txt"
+          "$AVBTOOL" info_image --image "$ART_DIR/vbmeta.img" >> "$ART_DIR/avb-info.txt"
+          "$AVBTOOL" verify_image --image "$ART_DIR/boot.img" --key "$KEY"
+          "$AVBTOOL" verify_image --image "$ART_DIR/vbmeta_vendor.img" --key "$KEY"
+          "$AVBTOOL" verify_image \
+            --image /tmp/avb_verify/vbmeta.img \
+            --key "$KEY" \
+            --expected_chain_partition boot:1:/tmp/alpha_fixed/testkey.avbpubkey \
+            --expected_chain_partition vbmeta_system:2:/tmp/alpha_fixed/testkey.avbpubkey \
+            --expected_chain_partition vbmeta_vendor:3:/tmp/alpha_fixed/testkey.avbpubkey
           "$UNPACK" --boot_img "$ART_DIR/vendor_boot.img" --out /tmp/fixed-vendor-boot \
             | tee "$ART_DIR/vendor-boot-unpack.txt"
           grep -qE '^dtb size: [1-9][0-9]+' "$ART_DIR/vendor-boot-unpack.txt"
           FSCK="out/host/linux-x86/bin/fsck.erofs"
           test -x "$FSCK"
-          "$FSCK" --extract=/tmp/fixed-vendor "$ART_DIR/vendor.img"
+          rm -rf /tmp/fixed-vendor
+          "$FSCK" --extract=/tmp/fixed-vendor --no-preserve "$ART_DIR/vendor.img"
           test -s /tmp/fixed-vendor/etc/init/init.poplar.rc
           test -s /tmp/fixed-vendor/etc/fstab.mt8786
           test -s /tmp/fixed-vendor/etc/init/hw/init.mt8786.rc
