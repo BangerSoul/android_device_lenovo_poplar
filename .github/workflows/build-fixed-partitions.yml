@@ -85,6 +85,20 @@ jobs:
               "external/vixl", "external/cpu_features", "external/speex",
               "external/flatbuffers", "system/media",
               "frameworks/opt/net/wifi",
+              "external/wpa_supplicant_8",
+              "external/tinyalsa",
+              "external/tinycompress",
+              "external/vulkan-headers",
+              "external/eigen",
+              "external/jsmn",
+              "external/webrtc",
+              "external/pffft",
+              "external/rnnoise",
+              "external/libvpx",
+              "external/libopus",
+              "external/libsrtp2",
+              "external/libaom",
+              "hardware/ril",
           }
           for element in list(rm_root.findall("remove-project")):
               if element.get("path") in keep_aosp or element.get("name") in keep_aosp:
@@ -92,17 +106,12 @@ jobs:
               else:
                   element.set("optional", "true")
 
-          keep_lineage = {
+          keep_lineage = keep_aosp | {
               "android", "device/lineage/sepolicy", "hardware/lineage/compat",
               "hardware/lineage/interfaces", "hardware/lineage/livedisplay", "lineage-sdk",
               "packages/apps/FMRadio", "packages/resources/devicesettings", "external/bash",
               "external/exfatprogs", "external/htop", "external/libncurses", "external/nano",
               "external/ntfs-3g", "external/openssh", "external/rsync", "external/tinyxml",
-              "external/vixl",
-              "external/cpu_features",
-              "external/speex",
-              "external/flatbuffers",
-              "system/media",
               "prebuilts/kernel-build-tools", "prebuilts/tools-lineage", "vendor/lineage",
           }
           paths = {e.get("path") for e in rm_root.findall("remove-project") if e.get("path")}
