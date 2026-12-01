@@ -5,4 +5,23 @@
 on early-init
     setprop vendor.all.modules.ready 1
 
+on fs
+    # Pet MediaTek TOPRGU hardware watchdog once mtk_wdt.ko exposes /dev/watchdog.
+    start watchdogd
+
+    # Expose legacy MediaTek bootdevice symlinks used by preloader links and TEE VFS.
+    wait /dev/block/platform/11230000.mmc 5
+    symlink /dev/block/platform/11230000.mmc /dev/block/platform/bootdevice
+    symlink /dev/block/platform/bootdevice /dev/block/bootdevice
+
+on late-fs
+    swapon_all /vendor/etc/fstab.mt8786
+
+service watchdogd /system/bin/watchdogd 10 20
+    class core
+    user root
+    group root
+    oneshot
+    seclabel u:r:watchdogd:s0
+
 import /vendor/etc/init/hw/init.target.rc

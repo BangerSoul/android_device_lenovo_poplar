@@ -322,8 +322,11 @@ jobs:
           "$FSCK" --extract=/tmp/fixed-vendor --no-preserve "$ART_DIR/vendor.img"
           test -s /tmp/fixed-vendor/etc/init/init.poplar.rc
           test -s /tmp/fixed-vendor/etc/fstab.mt8786
+          test -s /tmp/fixed-vendor/etc/fstab.mt6768
           test -s /tmp/fixed-vendor/etc/init/hw/init.mt8786.rc
           grep -q 'vendor.all.modules.ready 1' /tmp/fixed-vendor/etc/init/init.poplar.rc
+          grep -q 'service watchdogd /system/bin/watchdogd 10 20' /tmp/fixed-vendor/etc/init/init.poplar.rc
+          grep -q '^ro\.vendor\.rc=/vendor/etc/init/hw/$' /tmp/fixed-vendor/build.prop
           grep -q 'setprop vendor.all.modules.ready 1' /tmp/fixed-vendor/etc/init/hw/init.mt8786.rc
           grep -q 'wait_for_prop vendor.all.modules.ready 1' /tmp/fixed-vendor/etc/init/hw/init.mt8786.rc
           cp /tmp/fixed-vendor/etc/init/init.poplar.rc "$ART_DIR/init-poplar-from-vendor.txt"

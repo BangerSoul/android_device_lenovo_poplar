@@ -8,6 +8,7 @@
 # Platform & Hardware Identity
 ro.hardware=mt8786
 ro.board.platform=mt6768
+ro.vendor.rc=/vendor/etc/init/hw/
 ro.vendor.display.dynamic_fps=1
 ro.vendor.mtk_flv_playback_support=1
 vendor.mtk_thumbnail_optimization=true
