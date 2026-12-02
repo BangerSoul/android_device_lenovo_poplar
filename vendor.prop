@@ -19,6 +19,11 @@ ro.vendor.mtk_svp_on_mtee_support=1
 ro.vendor.mtk_tee_gp_support=1
 ro.vendor.mtk_widevine_drm_l1_support=1
 ro.vendor.mtk_f2fs_enable=1
+ro.vendor.mtk_emmc_support=1
+ro.crypto.volume.filenames_mode=aes-256-cts
+persist.adb.nonblocking_ffs=1
+ro.sf.lcd_density=240
+debug.renderengine.backend=skiagl
 ro.vendor.mtk_fast_charging_support=1
 ro.vendor.mtk.sensor.support=yes
 ro.vendor.mtk_support_stylus=1
@@ -31,6 +36,7 @@ ro.vendor.mtk_prefer_64bit_proc=0
 vendor.mtk_thumbnail_optimization=true
 
 # Connectivity (MediaTek MT6631 / connac1x)
+vendor.connsys.driver.ready=no
 ro.vendor.bt.platform=connac1x
 ro.vendor.bt.connac3=no
 ro.vendor.wlan.gen=gen4m_6768

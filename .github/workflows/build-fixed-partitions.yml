@@ -224,10 +224,11 @@ jobs:
             https://github.com/LineageOS/android_device_mediatek_sepolicy_vndr.git \
             "$WORK/device/mediatek/sepolicy_vndr"
 
-      - name: Audit TEEI TA payload and start ordering
+      - name: Audit TEEI TA payload and Stock ELF isolation
         run: |
           V="$HOME/work/vendor/lenovo/poplar"
-          python3 "$V/tools/teei_ta_check.py" "$V" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 "$V/tools/teei_ta_check.py" "$V" --strict | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 "$V/tools/elf_congruence_check.py" "$V/proprietary/vendor" --strict | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Build only fixed partitions
         run: |
@@ -346,7 +347,16 @@ jobs:
           test -s /tmp/fixed-vendor/etc/init.insmod.mt8786.cfg
           test -s /tmp/fixed-vendor/lib64/libcxx_stk.so
           test -s /tmp/fixed-vendor/lib/libcxx_stk.so
+          test -s /tmp/fixed-vendor/lib64/libbase_stk.so
+          test -s /tmp/fixed-vendor/lib64/libbinder_stk.so
+          test -s /tmp/fixed-vendor/lib64/libcutils_stk.so
+          test -s /tmp/fixed-vendor/lib64/libhidlbase_stk.so
+          test -s /tmp/fixed-vendor/lib64/libutils_stk.so
+          test "$(find /tmp/fixed-vendor/thh/ta -name '*.ta' | wc -l)" -eq 10
+          python3 "$HOME/work/vendor/lenovo/poplar/tools/elf_congruence_check.py" /tmp/fixed-vendor --strict | tee -a "$GITHUB_STEP_SUMMARY"
           test -s /tmp/fixed-vendor/bin/teei_daemon
+          test -s /tmp/fixed-vendor/bin/hw/android.hardware.boot-service.mtk
+          test -s /tmp/fixed-vendor/bin/hw/android.hardware.sensors-service.multihal.mtk
           test -s /tmp/fixed-vendor/bin/hw/android.hardware.keymaster@4.1-service.beanpod
           test -s /tmp/fixed-vendor/bin/hw/android.hardware.gatekeeper-service.beanpod
           test -s /tmp/fixed-vendor/bin/hw/android.hardware.graphics.composer@3.3-service

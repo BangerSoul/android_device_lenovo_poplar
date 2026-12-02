@@ -24,8 +24,8 @@ PRODUCT_MANUFACTURER := Lenovo
 PRODUCT_GMS_CLIENTID_BASE := android-lenovo
 
 PRODUCT_BUILD_PROP_OVERRIDES += \
-    BuildDesc="TB311FU-user 16 BP2A.250605.031.A3 508 release-keys" \
-    BuildFingerprint=alps/TB311FU/TB311FU:16/BP2A.250605.031.A3/36.508.261024W:user/release-keys \
+    BuildDesc="TB311FU-user 16 BP2A.250605.031.A3 417 release-keys" \
+    BuildFingerprint=Lenovo/TB311FU/TB311FU:16/BP2A.250605.031.A3/36.417.260709W:user/release-keys \
     DeviceName=TB311FU \
     DeviceProduct=TB311FU \
     SystemDevice=TB311FU \
