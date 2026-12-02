@@ -118,6 +118,18 @@ PRODUCT_PACKAGES += \
     hostapd \
     libwpa_client \
     wpa_supplicant \
+    android.hardware.hardware_keystore.km41.xml \
+    android.hardware.sensor.stepcounter.prebuilt.xml \
+    android.hardware.sensor.stepdetector.prebuilt.xml \
+    android.hardware.wifi.passpoint.prebuilt.xml \
+    android.software.ipsec_tunnels.prebuilt.xml \
+    android.software.opengles.deqp.level-2024-03-01.prebuilt.xml \
+    android.software.verified_boot.prebuilt.xml \
+    android.software.vulkan.deqp.level-2024-03-01.prebuilt.xml \
+    aidl_audio_set_scenarios_bfbs \
+    aidl_audio_set_scenarios_json \
+    aidl_audio_set_configurations_bfbs \
+    aidl_audio_set_configurations_json \
     update_engine \
     update_engine_sideload \
     update_verifier \

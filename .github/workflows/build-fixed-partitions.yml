@@ -365,6 +365,7 @@ jobs:
           test -s /tmp/fixed-vendor/lib64/mt6768/libdpframework.so
           test -L /tmp/fixed-vendor/lib64/libdpframework.so
           test -L /tmp/fixed-vendor/lib/libdpframework.so
+          test -L /tmp/fixed-vendor/lib64/libmml.so
           test -L /tmp/fixed-vendor/lib/modules
           test -s /tmp/fixed-vendor/etc/permissions/android.hardware.hardware_keystore.km41.xml
           test -s /tmp/fixed-vendor/etc/vintf/manifest/manifest_hwcomposer.xml
@@ -373,6 +374,7 @@ jobs:
           test -s /tmp/fixed-vendor/etc/vintf/manifest/thermal-mediatek.xml
           test -s /tmp/fixed-vendor/etc/vintf/manifest/android.hardware.gatekeeper-service.beanpod.xml
           test -s /tmp/fixed-vendor/etc/vintf/manifest/android.hardware.audio.service-aidl.xml
+          test -s /tmp/fixed-vendor/etc/vintf/manifest/bluetooth_audio-mediatek.xml
           grep -q 'android.hardware.keymaster' /tmp/fixed-vendor/etc/vintf/manifest.xml
           grep -q 'vendor.mediatek.hardware.composer_ext' /tmp/fixed-vendor/etc/vintf/manifest.xml
           ! grep -q 'android.hardware.graphics.composer' /tmp/fixed-vendor/etc/vintf/manifest.xml
@@ -395,18 +397,21 @@ jobs:
           # Verify vendor_dlkm and system_dlkm kernel modules, depmod, and modules.load
           test -s "$(find /tmp/fixed-vendor-dlkm/lib/modules -name 'modules.load' | head -n1)"
           test -s "$(find /tmp/fixed-vendor-dlkm/lib/modules -name 'modules.dep' | head -n1)"
-          test -s /tmp/fixed-vendor-dlkm/lib/modules/mali_kbase_mt6768.ko
+          test -s /tmp/fixed-vendor-dlkm/lib/modules/mali_kbase_mt6768_r49.ko
           test -s /tmp/fixed-vendor-dlkm/lib/modules/wlan_drv_gen4m_6768.ko
           test -s /tmp/fixed-vendor-dlkm/lib/modules/wmt_drv.ko
           test -s /tmp/fixed-vendor-dlkm/lib/modules/bt_drv_connac1x.ko
           test -s /tmp/fixed-vendor-dlkm/lib/modules/gps_drv_stp.ko
           test -s /tmp/fixed-vendor-dlkm/lib/modules/fpsgo.ko
+          test -s /tmp/fixed-vendor-dlkm/lib/modules/cfg80211.ko
+          test -s /tmp/fixed-vendor-dlkm/lib/modules/mac80211.ko
           test -s "$(find /tmp/fixed-system-dlkm/lib/modules -name 'modules.load' | head -n1)"
           test -s "$(find /tmp/fixed-system-dlkm/lib/modules -name 'modules.dep' | head -n1)"
           test -s /tmp/fixed-system-dlkm/lib/modules/zram.ko
           test -s /tmp/fixed-system-dlkm/lib/modules/zsmalloc.ko
-          test -s /tmp/fixed-system-dlkm/lib/modules/cfg80211.ko
-          test -s /tmp/fixed-system-dlkm/lib/modules/mac80211.ko
+          test -s /tmp/fixed-system-dlkm/lib/modules/rfkill.ko
+          test -s /tmp/fixed-system-dlkm/lib/modules/libarc4.ko
+          test -s /tmp/fixed-system-dlkm/lib/modules/bluetooth.ko
           cp /tmp/fixed-vendor/etc/init/init.poplar.rc "$ART_DIR/init-poplar-from-vendor.txt"
           {
             echo "Fixed partitions built from commit: $GITHUB_SHA"
