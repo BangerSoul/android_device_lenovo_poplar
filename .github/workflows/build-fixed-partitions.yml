@@ -249,7 +249,7 @@ jobs:
           renice -n 10 -p $$ >/dev/null 2>&1 || true
           ionice -c 2 -n 7 -p $$ >/dev/null 2>&1 || true
           # Keep compiler concurrency below the 16 GB runner limit.
-          m -j4 bootimage initbootimage vendorbootimage vendorimage vbmetavendorimage avbtool unpack_bootimg fsck.erofs
+          m -j4 bootimage initbootimage vendorbootimage vendorimage vendor_dlkmimage system_dlkmimage vbmetavendorimage avbtool unpack_bootimg fsck.erofs
           build_rc=$?
           kill "$MON_PID" 2>/dev/null || true
           wait "$MON_PID" 2>/dev/null || true
@@ -268,9 +268,10 @@ jobs:
           ART_DIR="$GITHUB_WORKSPACE/release-assets"
           mkdir -p "$ART_DIR" /tmp/alpha_fixed
           cp "$OUT_DIR/boot.img" "$OUT_DIR/init_boot.img" "$OUT_DIR/vendor_boot.img" \
-             "$OUT_DIR/vendor.img" "$OUT_DIR/vbmeta_vendor.img" "$ART_DIR/"
+             "$OUT_DIR/vendor.img" "$OUT_DIR/vendor_dlkm.img" "$OUT_DIR/system_dlkm.img" \
+             "$OUT_DIR/vbmeta_vendor.img" "$ART_DIR/"
           DL_BASE="https://github.com/BangerSoul/android_device_lenovo_poplar/releases/download/$ALPHA_TAG"
-          for img in odm_dlkm.img product.img system_dlkm.img vendor_dlkm.img vbmeta_system.img; do
+          for img in odm_dlkm.img product.img vbmeta_system.img; do
             curl -fsSL --retry 3 "$DL_BASE/$img" -o "/tmp/alpha_fixed/$img"
           done
           AVBTOOL="out/host/linux-x86/bin/avbtool"
@@ -279,7 +280,7 @@ jobs:
           "$AVBTOOL" extract_public_key --key "$KEY" --output /tmp/alpha_fixed/testkey.avbpubkey
 
           # The vendor chain covers the new vendor image. The root vbmeta is
-          # rebuilt with the unchanged alpha system chain and new boot/vendor chains.
+          # rebuilt with the unchanged alpha system chain and new boot/vendor/DLKM images.
           "$AVBTOOL" info_image --image "$ART_DIR/vbmeta_vendor.img" > "$ART_DIR/vbmeta-vendor-info.txt"
           "$AVBTOOL" make_vbmeta_image \
             --flags 3 \
@@ -293,11 +294,11 @@ jobs:
             --include_descriptors_from_image "$ART_DIR/vendor_boot.img" \
             --include_descriptors_from_image /tmp/alpha_fixed/odm_dlkm.img \
             --include_descriptors_from_image /tmp/alpha_fixed/product.img \
-            --include_descriptors_from_image /tmp/alpha_fixed/system_dlkm.img \
-            --include_descriptors_from_image /tmp/alpha_fixed/vendor_dlkm.img \
+            --include_descriptors_from_image "$ART_DIR/system_dlkm.img" \
+            --include_descriptors_from_image "$ART_DIR/vendor_dlkm.img" \
             --output "$ART_DIR/vbmeta.img"
 
-          for img in boot.img init_boot.img vendor_boot.img vendor.img vbmeta_vendor.img vbmeta.img; do
+          for img in boot.img init_boot.img vendor_boot.img vendor.img vendor_dlkm.img system_dlkm.img vbmeta_vendor.img vbmeta.img; do
             test -s "$ART_DIR/$img"
           done
           test "$(stat -c %s "$ART_DIR/boot.img")" -eq 33554432
@@ -322,61 +323,96 @@ jobs:
           grep -q 'androidboot.selinux=permissive' /tmp/fixed-vendor-boot/bootconfig
           FSCK="out/host/linux-x86/bin/fsck.erofs"
           test -x "$FSCK"
-          rm -rf /tmp/fixed-vendor
+          rm -rf /tmp/fixed-vendor /tmp/fixed-vendor-dlkm /tmp/fixed-system-dlkm
           "$FSCK" --extract=/tmp/fixed-vendor --no-preserve "$ART_DIR/vendor.img"
+          "$FSCK" --extract=/tmp/fixed-vendor-dlkm --no-preserve "$ART_DIR/vendor_dlkm.img"
+          "$FSCK" --extract=/tmp/fixed-system-dlkm --no-preserve "$ART_DIR/system_dlkm.img"
           test -s /tmp/fixed-vendor/etc/init/init.poplar.rc
           test -s /tmp/fixed-vendor/etc/fstab.mt8786
           test -s /tmp/fixed-vendor/etc/fstab.mt6768
           test -s /tmp/fixed-vendor/etc/init/hw/init.mt8786.rc
           test -s /tmp/fixed-vendor/etc/init/hw/init.target.rc
-          test -s /tmp/fixed-vendor/bin/hw/android.hardware.security.keymint-service
-          test -s /tmp/fixed-vendor/bin/hw/android.hardware.gatekeeper@1.0-service.software
-          test -s /tmp/fixed-vendor/bin/hw/android.hardware.graphics.composer@2.4-service
-          test -s /tmp/fixed-vendor/bin/hw/android.hardware.graphics.allocator@4.0-service.minigbm
-          test -s /tmp/fixed-vendor/lib64/hw/hwcomposer.drm.so
-          test -s /tmp/fixed-vendor/lib64/hw/android.hardware.graphics.mapper@4.0-impl.minigbm.so
-          test -s /tmp/fixed-vendor/lib/hw/android.hardware.graphics.mapper@4.0-impl.minigbm.so
-          test -s /tmp/fixed-vendor/lib64/libminigbm_gralloc.so
-          test -s /tmp/fixed-vendor/lib/libminigbm_gralloc.so
-          test -s /tmp/fixed-vendor/lib64/libdrm.so
-          test -s /tmp/fixed-vendor/lib/libdrm.so
-          test -s /tmp/fixed-vendor/lib64/hw/vulkan.pastel.so
-          test -s /tmp/fixed-vendor/lib/hw/vulkan.pastel.so
-          test -s /tmp/fixed-vendor/etc/init/android.hardware.security.keymint-service.rc
-          test -s /tmp/fixed-vendor/etc/init/android.hardware.gatekeeper@1.0-service.software.rc
-          test -s /tmp/fixed-vendor/etc/init/android.hardware.graphics.composer@2.4-service.rc
-          test -s /tmp/fixed-vendor/etc/init/android.hardware.graphics.allocator@4.0-service.minigbm.rc
-          test -s /tmp/fixed-vendor/etc/permissions/android.hardware.hardware_keystore.xml
-          test -s /tmp/fixed-vendor/etc/vintf/manifest/android.hardware.security.keymint-service.xml
-          test -s /tmp/fixed-vendor/etc/vintf/manifest/android.hardware.security.sharedsecret-service.xml
-          test -s /tmp/fixed-vendor/etc/vintf/manifest/android.hardware.security.secureclock-service.xml
-          test -s /tmp/fixed-vendor/etc/vintf/manifest/android.hardware.gatekeeper@1.0-service.software.xml
-          test -s /tmp/fixed-vendor/etc/vintf/manifest/android.hardware.graphics.allocator@4.0.xml
-          test -s /tmp/fixed-vendor/etc/vintf/manifest/android.hardware.graphics.mapper@4.0.xml
-          grep -q 'android.hardware.graphics.composer' /tmp/fixed-vendor/etc/vintf/manifest.xml
-          ! grep -qE 'android\.hardware\.keymaster|composer_ext' /tmp/fixed-vendor/etc/vintf/manifest.xml
-          grep -q '^ro\.hardware\.hwcomposer=drm$' /tmp/fixed-vendor/build.prop
-          grep -q '^ro\.hardware\.gralloc=minigbm$' /tmp/fixed-vendor/build.prop
-          grep -q '^ro\.hardware\.egl=angle$' /tmp/fixed-vendor/build.prop
-          grep -q '^ro\.hardware\.vulkan=pastel$' /tmp/fixed-vendor/build.prop
-          grep -q '^debug\.hwui\.renderer=skiavk$' /tmp/fixed-vendor/build.prop
-          grep -q 'vendor.all.modules.ready 1' /tmp/fixed-vendor/etc/init/init.poplar.rc
+          test -s /tmp/fixed-vendor/etc/init/hw/init.mtkgki.rc
+          test -s /tmp/fixed-vendor/etc/init/hw/init.project.rc
+          test -s /tmp/fixed-vendor/etc/init/hw/init.connectivity.rc
+          test -s /tmp/fixed-vendor/etc/init/hw/init_connectivity.rc
+          test -s /tmp/fixed-vendor/etc/init/hw/init.connectivity.common.rc
+          test -x /tmp/fixed-vendor/bin/init.insmod.sh
+          test -s /tmp/fixed-vendor/etc/init.insmod.mt8786.cfg
+          test -s /tmp/fixed-vendor/lib64/libcxx_stk.so
+          test -s /tmp/fixed-vendor/lib/libcxx_stk.so
+          test -s /tmp/fixed-vendor/bin/teei_daemon
+          test -s /tmp/fixed-vendor/bin/hw/android.hardware.keymaster@4.1-service.beanpod
+          test -s /tmp/fixed-vendor/bin/hw/android.hardware.gatekeeper-service.beanpod
+          test -s /tmp/fixed-vendor/bin/hw/android.hardware.graphics.composer@3.3-service
+          test -s /tmp/fixed-vendor/bin/hw/android.hardware.graphics.allocator-V2-service-mediatek
+          test -s /tmp/fixed-vendor/bin/hw/android.hardware.audio.service-aidl.mediatek
+          test -s /tmp/fixed-vendor/bin/hw/android.hardware.thermal-service.mediatek
+          test -s /tmp/fixed-vendor/bin/hw/android.hardware.drm-service.clearkey
+          test -s /tmp/fixed-vendor/bin/hw/camerahalserver
+          test -s /tmp/fixed-vendor/bin/vndservicemanager
+          test -s /tmp/fixed-vendor/lib64/hw/hwcomposer.mt6768.so
+          test -s /tmp/fixed-vendor/lib64/hw/mapper.mediatek.so
+          test -s /tmp/fixed-vendor/lib/hw/mapper.mediatek.so
+          test -s /tmp/fixed-vendor/lib64/egl/libGLES_mali.so
+          test -s /tmp/fixed-vendor/lib/egl/libGLES_mali.so
+          test -s /tmp/fixed-vendor/lib64/egl/libGLES_meow.so
+          test -s /tmp/fixed-vendor/lib/egl/libGLES_meow.so
+          test -s /tmp/fixed-vendor/lib64/hw/vulkan.mali.so
+          test -s /tmp/fixed-vendor/lib/hw/vulkan.mali.so
+          test -s /tmp/fixed-vendor/lib64/libwifi-hal-mtk.so
+          test -s /tmp/fixed-vendor/lib64/libmtkperf_client_vendor.so
+          test -s /tmp/fixed-vendor/lib64/mt6768/libdpframework.so
+          test -L /tmp/fixed-vendor/lib64/libdpframework.so
+          test -L /tmp/fixed-vendor/lib/libdpframework.so
+          test -L /tmp/fixed-vendor/lib/modules
+          test -s /tmp/fixed-vendor/etc/permissions/android.hardware.hardware_keystore.km41.xml
+          test -s /tmp/fixed-vendor/etc/vintf/manifest/manifest_hwcomposer.xml
+          test -s /tmp/fixed-vendor/etc/vintf/manifest/manifest_allocator.xml
+          test -s /tmp/fixed-vendor/etc/vintf/manifest/mapper.mediatek.xml
+          test -s /tmp/fixed-vendor/etc/vintf/manifest/thermal-mediatek.xml
+          test -s /tmp/fixed-vendor/etc/vintf/manifest/android.hardware.gatekeeper-service.beanpod.xml
+          test -s /tmp/fixed-vendor/etc/vintf/manifest/android.hardware.audio.service-aidl.xml
+          grep -q 'android.hardware.keymaster' /tmp/fixed-vendor/etc/vintf/manifest.xml
+          grep -q 'vendor.mediatek.hardware.composer_ext' /tmp/fixed-vendor/etc/vintf/manifest.xml
+          ! grep -q 'android.hardware.graphics.composer' /tmp/fixed-vendor/etc/vintf/manifest.xml
+          grep -q '^ro\.hardware\.hwcomposer=mtk_common$' /tmp/fixed-vendor/build.prop
+          grep -q '^ro\.vendor\.composer_version=3\.3$' /tmp/fixed-vendor/build.prop
+          grep -q '^ro\.hardware\.egl=meow$' /tmp/fixed-vendor/build.prop
+          grep -q '^ro\.hardware\.vulkan=mali$' /tmp/fixed-vendor/build.prop
+          grep -q '^ro\.hardware\.kmsetkey=beanpod$' /tmp/fixed-vendor/build.prop
+          grep -q '^ro\.hardware\.gatekeeper=beanpod$' /tmp/fixed-vendor/build.prop
+          grep -q '^ro\.vendor\.rc=/vendor/etc/init/hw/$' /tmp/fixed-vendor/build.prop
+          ! grep -qE '^[[:space:]]*setprop[[:space:]]+vendor\.all\.modules\.ready[[:space:]]+1' /tmp/fixed-vendor/etc/init/init.poplar.rc
+          ! grep -qE '^[[:space:]]*setprop[[:space:]]+vendor\.all\.modules\.ready[[:space:]]+1' /tmp/fixed-vendor/etc/init/hw/init.target.rc
+          ! grep -qE '^[[:space:]]*setprop[[:space:]]+vendor\.all\.modules\.ready[[:space:]]+1' /tmp/fixed-vendor/etc/init/hw/init.mt8786.rc
+          grep -q 'wait_for_prop vendor.all.modules.ready 1' /tmp/fixed-vendor/etc/init/hw/init.mt8786.rc
           grep -q 'service watchdogd /system/bin/watchdogd 10 20' /tmp/fixed-vendor/etc/init/init.poplar.rc
           grep -q 'setprop sys.usb.controller musb-hdrc' /tmp/fixed-vendor/etc/init/init.poplar.rc
           grep -q 'musb-hdrc/device/cmode 1' /tmp/fixed-vendor/etc/init/init.poplar.rc
           grep -q 'setprop persist.sys.usb.config adb' /tmp/fixed-vendor/etc/init/init.poplar.rc
           grep -q 'setprop sys.usb.config adb' /tmp/fixed-vendor/etc/init/init.poplar.rc
-          grep -q '^ro\.vendor\.rc=/vendor/etc/init/hw/$' /tmp/fixed-vendor/build.prop
-          grep -q 'setprop vendor.all.modules.ready 1' /tmp/fixed-vendor/etc/init/hw/init.mt8786.rc
-          grep -q 'wait_for_prop vendor.all.modules.ready 1' /tmp/fixed-vendor/etc/init/hw/init.mt8786.rc
-          grep -q 'setprop vendor.all.modules.ready 1' /tmp/fixed-vendor/etc/init/hw/init.target.rc
-          ! grep -q 'insmod /vendor_dlkm/' /tmp/fixed-vendor/etc/init/hw/init.target.rc
+          # Verify vendor_dlkm and system_dlkm kernel modules, depmod, and modules.load
+          test -s "$(find /tmp/fixed-vendor-dlkm/lib/modules -name 'modules.load' | head -n1)"
+          test -s "$(find /tmp/fixed-vendor-dlkm/lib/modules -name 'modules.dep' | head -n1)"
+          test -s /tmp/fixed-vendor-dlkm/lib/modules/mali_kbase_mt6768.ko
+          test -s /tmp/fixed-vendor-dlkm/lib/modules/wlan_drv_gen4m_6768.ko
+          test -s /tmp/fixed-vendor-dlkm/lib/modules/wmt_drv.ko
+          test -s /tmp/fixed-vendor-dlkm/lib/modules/bt_drv_connac1x.ko
+          test -s /tmp/fixed-vendor-dlkm/lib/modules/gps_drv_stp.ko
+          test -s /tmp/fixed-vendor-dlkm/lib/modules/fpsgo.ko
+          test -s "$(find /tmp/fixed-system-dlkm/lib/modules -name 'modules.load' | head -n1)"
+          test -s "$(find /tmp/fixed-system-dlkm/lib/modules -name 'modules.dep' | head -n1)"
+          test -s /tmp/fixed-system-dlkm/lib/modules/zram.ko
+          test -s /tmp/fixed-system-dlkm/lib/modules/zsmalloc.ko
+          test -s /tmp/fixed-system-dlkm/lib/modules/cfg80211.ko
+          test -s /tmp/fixed-system-dlkm/lib/modules/mac80211.ko
           cp /tmp/fixed-vendor/etc/init/init.poplar.rc "$ART_DIR/init-poplar-from-vendor.txt"
           {
             echo "Fixed partitions built from commit: $GITHUB_SHA"
             echo "Base alpha release: $ALPHA_TAG"
-            echo "Targets: boot, init_boot, vendor_boot, vendor, vbmeta_vendor, vbmeta"
-            echo "vbmeta_system and system/product/DLKM images remain from the base alpha release."
+            echo "Targets: boot, init_boot, vendor_boot, vendor, vendor_dlkm, system_dlkm, vbmeta_vendor, vbmeta"
+            echo "vbmeta_system, system, system_ext, product, and odm_dlkm remain from the base alpha release."
           } > "$ART_DIR/BUILD_INFO.txt"
           cp "$GITHUB_WORKSPACE/src_device/docs/alpha-fixed-flashing-testing.md" "$ART_DIR/FLASHING_TESTING.md"
           (cd "$ART_DIR" && sha256sum *.img > SHA256SUMS.txt)
@@ -384,9 +420,9 @@ jobs:
           ls -lh "$ART_DIR"
           {
             echo "## Poplar fixed-partition build"
-            echo "- Commit: `$GITHUB_SHA`"
-            echo "- Base alpha: `$ALPHA_TAG`"
-            echo "- Built: `boot`, `init_boot`, `vendor_boot`, `vendor`, `vbmeta_vendor`, and refreshed `vbmeta`."
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- Base alpha: \`$ALPHA_TAG\`"
+            echo "- Built: \`boot\`, \`init_boot\`, \`vendor_boot\`, \`vendor\`, \`vendor_dlkm\`, \`system_dlkm\`, \`vbmeta_vendor\`, and refreshed \`vbmeta\`."
             echo "- Compiler jobs: 4 on the 8×16 Namespace runner, with 8 GiB scratch swap when available."
             echo '```'
             cat "$ART_DIR/SHA256SUMS.txt"

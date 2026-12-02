@@ -44,9 +44,7 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/etc/fstab.mt8786:$(TARGET_COPY_OUT_RECOVERY)/root/first_stage_ramdisk/fstab.mt8786 \
     $(LOCAL_PATH)/rootdir/etc/fstab.mt8786:$(TARGET_COPY_OUT_RECOVERY)/root/first_stage_ramdisk/fstab.mt6768 \
     $(LOCAL_PATH)/rootdir/etc/init.poplar.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.poplar.rc \
-    vendor/lenovo/poplar/proprietary/vendor/etc/init/hw/init.mt8786.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.mt8786.rc \
     $(LOCAL_PATH)/rootdir/etc/init.target.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.target.rc \
-    $(LOCAL_PATH)/rootdir/etc/init.connectivity.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.connectivity.rc \
     $(LOCAL_PATH)/rootdir/etc/ueventd.mt6768.rc:$(TARGET_COPY_OUT_VENDOR)/etc/ueventd.rc \
     $(LOCAL_PATH)/rootdir/etc/ueventd.mt6768.rc:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/etc/ueventd.rc
 
@@ -75,6 +73,7 @@ PRODUCT_COPY_FILES += \
     vendor/lenovo/poplar/proprietary/vendor/bin/teei_daemon:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/bin/teei_daemon \
     vendor/lenovo/poplar/proprietary/vendor/bin/init_thh:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/bin/init_thh \
     vendor/lenovo/poplar/proprietary/vendor/lib64/libteei_daemon_vfs.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/libteei_daemon_vfs.so \
+    vendor/lenovo/poplar/proprietary/vendor/lib64/libcxx_stk.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/libcxx_stk.so \
     $(foreach ta,$(wildcard vendor/lenovo/poplar/proprietary/vendor/thh/ta/*),$(ta):$(TARGET_COPY_OUT_RECOVERY)/root/vendor/thh/ta/$(notdir $(ta)))
 endif
 
@@ -99,29 +98,19 @@ PRODUCT_COPY_FILES += \
 
 # Hardware Abstraction Layers & System Packages
 PRODUCT_PACKAGES += \
-    audio.bluetooth.default \
-    audio.r_submix.default \
-    audio.usb.default \
     tinymix \
+    vndservicemanager \
+    libdmabufheap.vendor \
     android.hardware.boot@1.2-impl \
     android.hardware.boot@1.2-impl.recovery \
     android.hardware.boot@1.2-service \
+    android.hardware.drm-service.clearkey \
     android.hardware.fastboot@1.1-impl-mock \
     fastbootd \
-    android.hardware.gatekeeper@1.0-service.software \
-    android.hardware.security.keymint-service \
-    android.hardware.graphics.allocator@4.0-service.minigbm \
-    android.hardware.graphics.mapper@4.0-impl.minigbm \
-    libminigbm_gralloc \
-    android.hardware.graphics.composer@2.4-service \
-    hwcomposer.drm \
-    vulkan.pastel \
     libvulkan \
     android.hardware.health-service.example \
     android.hardware.health-service.example_recovery \
-    android.hardware.lights-service.example \
     android.hardware.sensors-service.multihal \
-    android.hardware.usb-service.mediatek \
     android.hardware.vibrator-service.example \
     android.hardware.wifi-service \
     libwifi-hal-wrapper \

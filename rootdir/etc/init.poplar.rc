@@ -1,9 +1,5 @@
 # Device-specific init hooks for Lenovo TB311FU (poplar).
-
-# The stock MTK init.mt8786.rc waits for this property during post-fs-data.
-# Set it here as the stock init does so that post-fs-data can complete.
-on early-init
-    setprop vendor.all.modules.ready 1
+# GKI DLKM loading and vendor.all.modules.ready=1 are owned by Stock init.mtkgki.rc (insmod_sh).
 
 on fs
     # Pet MediaTek TOPRGU hardware watchdog once mtk_wdt.ko exposes /dev/watchdog.

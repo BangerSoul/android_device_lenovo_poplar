@@ -3,17 +3,54 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 #
-# Vendor Properties for Lenovo TB311FU (poplar / mt8786)
+# Vendor Properties for Lenovo TB311FU (poplar / mt8786 / mt6768)
 
 # Platform & Hardware Identity
 ro.hardware=mt8786
 ro.board.platform=mt6768
 ro.vendor.rc=/vendor/etc/init/hw/
 ro.vendor.display.dynamic_fps=1
+ro.vendor.mtk_ovl_bringup=0
 ro.vendor.mtk_flv_playback_support=1
+ro.vendor.mtk_slow_motion_support=1
+ro.vendor.mtk_video_hevc_enc_support=1
+ro.vendor.mtk_sec_video_path_support=1
+ro.vendor.mtk_svp_on_mtee_support=1
+ro.vendor.mtk_tee_gp_support=1
+ro.vendor.mtk_widevine_drm_l1_support=1
+ro.vendor.mtk_f2fs_enable=1
+ro.vendor.mtk_fast_charging_support=1
+ro.vendor.mtk.sensor.support=yes
+ro.vendor.mtk_support_stylus=1
+ro.vendor.mtk_backlight_hwc_support=1
+ro.vendor.mtk_nn_support=1
+ro.vendor.mtk_nn.option=D,E,F,Z
+ro.vendor.mtk_nn_baseline_support=1
+ro.vendor.mtk_nn_quant_preferred=1
+ro.vendor.mtk_prefer_64bit_proc=0
 vendor.mtk_thumbnail_optimization=true
 
-# Audio Flinger Vendor Tuning
+# Connectivity (MediaTek MT6631 / connac1x)
+ro.vendor.bt.platform=connac1x
+ro.vendor.bt.connac3=no
+ro.vendor.wlan.gen=gen4m_6768
+ro.vendor.wlan.chrdev=wmt_chrdev_wifi
+ro.vendor.wlan.standalone.log=y
+ro.vendor.gps.chrdev=gps_drv_stp
+ro.vendor.fm.platform=mt6631
+ro.vendor.mtk_gps_support=1
+ro.vendor.connsys.dedicated.log=1
+ro.vendor.connsys.dedicated.log.port=bt,wifi,gps,mcu
+
+# TEE / Security (Beanpod)
+ro.hardware.kmsetkey=beanpod
+ro.hardware.gatekeeper=beanpod
+ro.vendor.mtk_microtrust_tee_support=1
+
+# Audio & Dolby
+ro.vendor.dolby.dax.version=DAX3_3.13.0.9_r1
+ro.vendor.mtk_besloudness_support=1
+ro.vendor.mtk_audio_tuning_tool_ver=V2.2
 vendor.af.threshold.src_and_effect_count=5
 vendor.af.pausewait.enable=false
 vendor.af.dynamic.sleeptime.enable=true
@@ -21,9 +58,98 @@ vendor.af.dynamic.sleeptime.enable=true
 # Backlight PWM Range (0..4095, hardware floor >= 48)
 persist.sys.brightness.max=4095
 
-# Graphics & Gralloc
-ro.hardware.hwcomposer=drm
-ro.hardware.gralloc=minigbm
-ro.hardware.egl=angle
-ro.hardware.vulkan=pastel
-debug.hwui.renderer=skiavk
+# Media / Codec2 AIDL
+media.c2.hal.selection=aidl
+media.c2.dmabuf.padding=3072
+persist.vendor.mtk_wv_min_sharedmemory=1
+
+# Camera
+ro.vendor.camera3.zsl.default=140
+ro.vendor.mtk_camera_app_version=3
+ro.vendor.mtk_cam_security_support=1
+ro.vendor.mtk_zsdhdr_support=1
+ro.vendor.camera.insensorzoom.support=0
+ro.vendor.camera.isp.support.colorspace=0
+
+# Display / PQ / AEE
+ro.vendor.mtk_pq_support=2
+ro.vendor.mtk_pq_color_mode=1
+ro.vendor.mtk_aal_support=1
+ro.vendor.pq.mtk_aal_support=1
+ro.vendor.pq.mtk_dc_support=1
+ro.vendor.pq.mtk_caltm_support=1
+ro.vendor.pq.mtk_mdp_ccorr_support=1
+ro.vendor.pq.mtk_disp_color_support=1
+ro.vendor.pq.mtk_disp_ccorr_support=1
+ro.vendor.pq.mtk_disp_gamma_support=1
+ro.vendor.pq.mtk_backlight_smooth_support=1
+ro.vendor.pq.mtk_blulight_def_support=1
+ro.vendor.aee.convert64=0
+ro.vendor.have_aeev_feature=1
+
+# Graphics & Hardware Composer (Stock ARM Mali-G52 + MEOW + HWC3 + Mapper@5.0)
+ro.opengles.version=196610
+ro.hardware.egl=meow
+ro.hardware.vulkan=mali
+ro.hardware.hwcomposer=mtk_common
+ro.vendor.composer_version=3.3
+ro.vendor.mtk.gpu.sw3d=0
+debug.hwui.initialize_gl_always=1
+
+# ARM Mali EGL Configs & Gralloc Policy
+ro.vendor.arm.egl.configs.r8_g8_b8_a8_32bit_fixed.hal_format=0x1
+ro.vendor.arm.egl.configs.r8_g8_b8_a8_32bit_fixed.recordable=true
+ro.vendor.arm.egl.configs.r8_g8_b8_a8_32bit_fixed.framebuffer_target=false
+ro.vendor.arm.egl.configs.r8_g8_b8_a0_32bit_fixed.hal_format=0x2
+ro.vendor.arm.egl.configs.r8_g8_b8_a0_32bit_fixed.recordable=false
+ro.vendor.arm.egl.configs.r8_g8_b8_a0_32bit_fixed.framebuffer_target=false
+ro.vendor.arm.egl.configs.r8_g8_b8_a0_24bit_fixed.hal_format=0x3
+ro.vendor.arm.egl.configs.r8_g8_b8_a0_24bit_fixed.recordable=false
+ro.vendor.arm.egl.configs.r8_g8_b8_a0_24bit_fixed.framebuffer_target=false
+ro.vendor.arm.egl.configs.r5_g6_b5_a0_16bit_fixed.hal_format=0x4
+ro.vendor.arm.egl.configs.r5_g6_b5_a0_16bit_fixed.recordable=false
+ro.vendor.arm.egl.configs.r5_g6_b5_a0_16bit_fixed.framebuffer_target=false
+ro.vendor.arm.egl.configs.r10_g10_b10_a2_32bit_fixed.hal_format=0x2b
+ro.vendor.arm.egl.configs.r10_g10_b10_a2_32bit_fixed.recordable=false
+ro.vendor.arm.egl.configs.r10_g10_b10_a2_32bit_fixed.framebuffer_target=false
+ro.vendor.arm.egl.configs.r16_g16_b16_a16_64bit_float.hal_format=0x16
+ro.vendor.arm.egl.configs.r16_g16_b16_a16_64bit_float.recordable=false
+ro.vendor.arm.egl.configs.r16_g16_b16_a16_64bit_float.framebuffer_target=false
+ro.vendor.arm.egl.configs.r8_g8_b8_a0_24bit_yuv_special.hal_format=0x23
+ro.vendor.arm.egl.configs.r8_g8_b8_a0_24bit_yuv_special.framebuffer_target=false
+ro.vendor.arm.egl.configs.yuyv.hal_format=0x202
+ro.vendor.arm.egl.configs.yuyv.recordable=true
+ro.vendor.arm.egl.configs.nv12.hal_format=0x200
+ro.vendor.arm.egl.configs.nv12.recordable=true
+ro.vendor.arm.egl.configs.nv21.hal_format=0x201
+ro.vendor.arm.egl.configs.nv21.recordable=true
+ro.vendor.arm.egl.configs.nv16.hal_format=0x10
+ro.vendor.arm.egl.configs.nv16.recordable=true
+ro.vendor.arm.egl.configs.yuv420.hal_format=0x208
+ro.vendor.arm.egl.configs.yuv420.recordable=true
+ro.vendor.arm.egl.configs.yvu420.hal_format=0x20e
+ro.vendor.arm.egl.configs.yvu420.recordable=true
+ro.vendor.arm.egl.configs.y410.hal_format=0x207
+ro.vendor.arm.egl.configs.y410.recordable=true
+ro.vendor.arm.egl.configs.y210.hal_format=0x206
+ro.vendor.arm.egl.configs.y210.recordable=true
+ro.vendor.arm.egl.configs.y0l2.hal_format=0x203
+ro.vendor.arm.egl.configs.y0l2.recordable=true
+ro.vendor.arm.egl.configs.p210.hal_format=0x205
+ro.vendor.arm.egl.configs.p210.recordable=true
+ro.vendor.arm.egl.configs.p010.hal_format=0x204
+ro.vendor.arm.egl.configs.p010.recordable=true
+ro.vendor.arm.egl.configs.q410.hal_format=0x20a
+ro.vendor.arm.egl.configs.q410.recordable=true
+ro.vendor.arm.gralloc.no_afbc_usage_flags=0x200000000000000
+ro.vendor.arm.gralloc.no_afbc_usage_mask=0x1200000000000000
+ro.vendor.arm.gralloc.force_back_buffer_usage_flags=0x40000000000000
+ro.vendor.arm.gralloc.force_back_buffer_usage_mask=0x40000000000000
+ro.vendor.arm.gralloc.shared_access_usage_flags=0x10000000
+ro.vendor.arm.gralloc.shared_access_usage_mask=0x50000000
+ro.vendor.arm.gralloc.afrc_rgba_usage_flags=0x1400000000000000,0x1200000000000000,0x1000000000000000
+ro.vendor.arm.gralloc.afrc_rgba_usage_mask=0x1600000000000000
+ro.vendor.arm.gralloc.afrc_luma_usage_flags=0x1400000000000000,0x1200000000000000,0x1000000000000000
+ro.vendor.arm.gralloc.afrc_luma_usage_mask=0x1600000000000000
+ro.vendor.arm.gralloc.afrc_chroma_usage_flags=0x100000000000000,0x80000000000000,0x180000000000000
+ro.vendor.arm.gralloc.afrc_chroma_usage_mask=0x180000000000000

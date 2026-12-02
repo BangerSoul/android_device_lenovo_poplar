@@ -69,7 +69,7 @@ BOARD_BOOT_HEADER_VERSION := 4
 BOARD_INIT_BOOT_HEADER_VERSION := 4
 BOARD_KERNEL_CMDLINE := bootopt=64S3,32N2,64N2
 BOARD_BOOTCONFIG += androidboot.hardware=mt8786
-# Keep normal userdebug boot permissive until SwiftShader execmem is allowed in system sepolicy.
+# Keep normal userdebug boot permissive until Stock 36.417 vendor/system SELinux policy audit is completed.
 BOARD_BOOTCONFIG += androidboot.selinux=permissive
 BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOT_HEADER_VERSION)
 BOARD_MKBOOTIMG_ARGS += --pagesize $(BOARD_KERNEL_PAGESIZE)
@@ -130,6 +130,17 @@ BOARD_VENDORIMAGE_FILE_SYSTEM_TYPE := erofs
 BOARD_VENDOR_DLKMIMAGE_FILE_SYSTEM_TYPE := erofs
 BOARD_SYSTEM_DLKMIMAGE_FILE_SYSTEM_TYPE := erofs
 BOARD_ODM_DLKMIMAGE_FILE_SYSTEM_TYPE := erofs
+
+# Prebuilt GKI 6.6 / MT6768 Kernel Modules (vendor_dlkm & system_dlkm)
+BOARD_DO_NOT_STRIP_VENDOR_MODULES := true
+BOARD_VENDOR_KERNEL_MODULES := $(sort $(wildcard vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/*.ko))
+ifneq ($(wildcard vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/modules.load),)
+    BOARD_VENDOR_KERNEL_MODULES_LOAD := $(shell cat vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/modules.load)
+endif
+BOARD_SYSTEM_KERNEL_MODULES := $(sort $(wildcard vendor/lenovo/poplar/proprietary/system_dlkm/lib/modules/*.ko))
+ifneq ($(wildcard vendor/lenovo/poplar/proprietary/system_dlkm/lib/modules/modules.load),)
+    BOARD_SYSTEM_KERNEL_MODULES_LOAD := $(shell cat vendor/lenovo/poplar/proprietary/system_dlkm/lib/modules/modules.load)
+endif
 BOARD_USERDATAIMAGE_FILE_SYSTEM_TYPE := f2fs
 BOARD_EROFS_PCLUSTER_SIZE := 262144
 TARGET_USERIMAGES_USE_F2FS := true

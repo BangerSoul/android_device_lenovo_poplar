@@ -5,14 +5,6 @@
 #
 # Device-specific target init configuration for Lenovo TB311FU (poplar)
 
-on early-init
-    # Load Wi-Fi dependencies in strict symbol resolution order before wlan_drv_gen4m_6768.ko
-    # TODO(poplar): restore once system_dlkm/full vendor_dlkm modules are staged
-    # insmod /vendor_dlkm/lib/modules/rfkill.ko
-    # insmod /vendor_dlkm/lib/modules/libarc4.ko
-    # insmod /vendor_dlkm/lib/modules/cfg80211.ko
-    # insmod /vendor_dlkm/lib/modules/mac80211.ko
-
 on post-fs
     # Mount Lenovo OEM customization partition permissions
     wait /dev/block/by-name/lenovocust
@@ -50,9 +42,6 @@ on boot
     # Display backlight PWM (hardware floor >= 48 enforced by kernel pwm_bl.c)
     chown system system /sys/class/leds/lcd-backlight/brightness
     chmod 0664 /sys/class/leds/lcd-backlight/brightness
-
-    # TODO(poplar): restore MediaTek Wi-Fi, BT & GNSS module loading once 6.6.82 vendor_dlkm modules are staged
-    setprop vendor.all.modules.ready 1
 
 on property:sys.boot_completed=1
     # Ensure Wi-Fi interface and dynamic FPS controller are ready

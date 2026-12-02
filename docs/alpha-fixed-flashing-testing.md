@@ -1,6 +1,6 @@
 # Poplar LineageOS 21.0 Alpha: fixed partition bundle
 
-This bundle repairs the normal boot init deadlock while retaining the LineageOS 21 recovery setup. It was built for Lenovo TB311FU and Motorola XT2573-1 (`tb8786p1_64_k66`). It is a partition repair bundle, not a complete ROM or OTA package. It must be used with the logical system, system_ext, product, and DLKM partitions from the alpha release named in `BUILD_INFO.txt`.
+This bundle updates `boot`, `init_boot`, `vendor_boot`, `vendor`, `vendor_dlkm`, `system_dlkm`, `vbmeta_vendor`, and `vbmeta` for full Stock 36.417 hardware HALs & GKI 6.6.x DLKM modules while retaining the LineageOS 21 recovery setup. It was built for Lenovo TB311FU and Motorola XT2573-1 (`tb8786p1_64_k66`). It must be used with `system`, `system_ext`, `product`, `odm_dlkm`, and `vbmeta_system` from the alpha release named in `BUILD_INFO.txt`.
 
 ## Download and verify
 
@@ -38,16 +38,25 @@ fastboot flash vbmeta_vendor vbmeta_vendor.img
 fastboot flash vbmeta vbmeta.img
 ```
 
-Switch to fastbootd for the dynamic `vendor` partition, flash it, then return to bootloader fastboot:
+Switch to fastbootd for the dynamic `vendor`, `vendor_dlkm`, and `system_dlkm` partitions, flash them, format userdata/metadata when switching Keymaster/TEE HALs (`fastboot -w`), then return to bootloader fastboot:
 
 ```sh
 fastboot reboot fastboot
 fastboot getvar is-userspace
 fastboot flash vendor vendor.img
+fastboot flash vendor_dlkm vendor_dlkm.img
+fastboot flash system_dlkm system_dlkm.img
 fastboot reboot bootloader
 ```
 
-If your device reports an A/B slot, the unsuffixed fastboot commands target the active slot. Do not append `_a` or `_b` unless `fastboot getvar current-slot` and the device's partition layout explicitly require it. Do not flash `vbmeta_system`, `system`, `system_ext`, `product`, or DLKM images from another release. Do not run `fastboot -w` for this repair; it erases user data and metadata.
+If switching from software KeyMint to Stock Beanpod Keymaster@4.1, erase `md_udc` and format userdata (`fastboot -w`):
+
+```sh
+fastboot erase md_udc
+fastboot -w
+```
+
+If your device reports an A/B slot, the unsuffixed fastboot commands target the active slot. Do not append `_a` or `_b` unless `fastboot getvar current-slot` and the device's partition layout explicitly require it. Do not flash `vbmeta_system`, `system`, `system_ext`, `product`, or `odm_dlkm` from another release.
 
 Boot Android:
 
