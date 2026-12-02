@@ -43,9 +43,8 @@ ro.vendor.connsys.dedicated.log=1
 ro.vendor.connsys.dedicated.log.port=bt,wifi,gps,mcu
 
 # TEE / Security (Beanpod)
-# Stock ZUI 17.5.36.417 patchlevel; Keymaster GetOsPatchlevel() reads this and
-# rejects an empty/zero value, which would fail Keymaster before keystore exists.
-ro.vendor.build.security_patch=2025-09-05
+# ro.vendor.build.security_patch is set via VENDOR_SECURITY_PATCH in BoardConfig.mk;
+# assigning it here as well makes the build fail on a duplicate sysprop.
 ro.hardware.kmsetkey=beanpod
 ro.hardware.gatekeeper=beanpod
 ro.vendor.mtk_microtrust_tee_support=1

@@ -196,6 +196,11 @@ TARGET_VENDOR_PROP += $(DEVICE_PATH)/vendor.prop
 DEVICE_MANIFEST_FILE += $(DEVICE_PATH)/configs/vintf/manifest.xml
 DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += $(DEVICE_PATH)/configs/vintf/framework_compatibility_matrix.xml
 
+# Vendor security patch level reported in /vendor/build.prop.
+# Left unset, main.mk emits an empty ro.vendor.build.security_patch, which
+# Keymaster's GetOsPatchlevel() rejects. Stock ZUI 17.5.36.417 ships 2025-09-05.
+VENDOR_SECURITY_PATCH := 2025-09-05
+
 # Sepolicy
 include device/mediatek/sepolicy_vndr/SEPolicy.mk
 BOARD_VENDOR_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy/vendor
