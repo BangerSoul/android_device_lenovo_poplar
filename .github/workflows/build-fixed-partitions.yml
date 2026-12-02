@@ -224,6 +224,11 @@ jobs:
             https://github.com/LineageOS/android_device_mediatek_sepolicy_vndr.git \
             "$WORK/device/mediatek/sepolicy_vndr"
 
+      - name: Audit TEEI TA payload and start ordering
+        run: |
+          V="$HOME/work/vendor/lenovo/poplar"
+          python3 "$V/tools/teei_ta_check.py" "$V" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Build only fixed partitions
         run: |
           cd "$HOME/work"
