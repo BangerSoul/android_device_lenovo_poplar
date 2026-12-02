@@ -108,8 +108,14 @@ PRODUCT_PACKAGES += \
     android.hardware.boot@1.2-service \
     android.hardware.fastboot@1.1-impl-mock \
     fastbootd \
-    android.hardware.gatekeeper@1.0-impl \
-    android.hardware.gatekeeper@1.0-service \
+    android.hardware.gatekeeper@1.0-service.software \
+    android.hardware.security.keymint-service \
+    android.hardware.graphics.allocator@4.0-service.minigbm \
+    android.hardware.graphics.mapper@4.0-impl.minigbm \
+    libminigbm_gralloc \
+    android.hardware.graphics.composer@2.4-service \
+    hwcomposer.drm \
+    vulkan.pastel \
     libvulkan \
     android.hardware.health-service.example \
     android.hardware.health-service.example_recovery \

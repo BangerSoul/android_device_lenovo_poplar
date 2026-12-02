@@ -102,6 +102,9 @@ jobs:
               "external/nanopb-c",
               "external/libjpeg-turbo",
               "external/libdivsufsort",
+              "external/drm_hwcomposer",
+              "external/minigbm",
+              "external/swiftshader",
           }
           for element in list(rm_root.findall("remove-project")):
               if element.get("path") in keep_aosp or element.get("name") in keep_aosp:
@@ -316,6 +319,7 @@ jobs:
           "$UNPACK" --boot_img "$ART_DIR/vendor_boot.img" --out /tmp/fixed-vendor-boot \
             | tee "$ART_DIR/vendor-boot-unpack.txt"
           grep -qE '^dtb size: [1-9][0-9]+' "$ART_DIR/vendor-boot-unpack.txt"
+          grep -q 'androidboot.selinux=permissive' /tmp/fixed-vendor-boot/bootconfig
           FSCK="out/host/linux-x86/bin/fsck.erofs"
           test -x "$FSCK"
           rm -rf /tmp/fixed-vendor
@@ -324,11 +328,49 @@ jobs:
           test -s /tmp/fixed-vendor/etc/fstab.mt8786
           test -s /tmp/fixed-vendor/etc/fstab.mt6768
           test -s /tmp/fixed-vendor/etc/init/hw/init.mt8786.rc
+          test -s /tmp/fixed-vendor/etc/init/hw/init.target.rc
+          test -s /tmp/fixed-vendor/bin/hw/android.hardware.security.keymint-service
+          test -s /tmp/fixed-vendor/bin/hw/android.hardware.gatekeeper@1.0-service.software
+          test -s /tmp/fixed-vendor/bin/hw/android.hardware.graphics.composer@2.4-service
+          test -s /tmp/fixed-vendor/bin/hw/android.hardware.graphics.allocator@4.0-service.minigbm
+          test -s /tmp/fixed-vendor/lib64/hw/hwcomposer.drm.so
+          test -s /tmp/fixed-vendor/lib64/hw/android.hardware.graphics.mapper@4.0-impl.minigbm.so
+          test -s /tmp/fixed-vendor/lib/hw/android.hardware.graphics.mapper@4.0-impl.minigbm.so
+          test -s /tmp/fixed-vendor/lib64/libminigbm_gralloc.so
+          test -s /tmp/fixed-vendor/lib/libminigbm_gralloc.so
+          test -s /tmp/fixed-vendor/lib64/libdrm.so
+          test -s /tmp/fixed-vendor/lib/libdrm.so
+          test -s /tmp/fixed-vendor/lib64/hw/vulkan.pastel.so
+          test -s /tmp/fixed-vendor/lib/hw/vulkan.pastel.so
+          test -s /tmp/fixed-vendor/etc/init/android.hardware.security.keymint-service.rc
+          test -s /tmp/fixed-vendor/etc/init/android.hardware.gatekeeper@1.0-service.software.rc
+          test -s /tmp/fixed-vendor/etc/init/android.hardware.graphics.composer@2.4-service.rc
+          test -s /tmp/fixed-vendor/etc/init/android.hardware.graphics.allocator@4.0-service.minigbm.rc
+          test -s /tmp/fixed-vendor/etc/permissions/android.hardware.hardware_keystore.xml
+          test -s /tmp/fixed-vendor/etc/vintf/manifest/android.hardware.security.keymint-service.xml
+          test -s /tmp/fixed-vendor/etc/vintf/manifest/android.hardware.security.sharedsecret-service.xml
+          test -s /tmp/fixed-vendor/etc/vintf/manifest/android.hardware.security.secureclock-service.xml
+          test -s /tmp/fixed-vendor/etc/vintf/manifest/android.hardware.gatekeeper@1.0-service.software.xml
+          test -s /tmp/fixed-vendor/etc/vintf/manifest/android.hardware.graphics.allocator@4.0.xml
+          test -s /tmp/fixed-vendor/etc/vintf/manifest/android.hardware.graphics.mapper@4.0.xml
+          grep -q 'android.hardware.graphics.composer' /tmp/fixed-vendor/etc/vintf/manifest.xml
+          ! grep -qE 'android\.hardware\.keymaster|composer_ext' /tmp/fixed-vendor/etc/vintf/manifest.xml
+          grep -q '^ro\.hardware\.hwcomposer=drm$' /tmp/fixed-vendor/build.prop
+          grep -q '^ro\.hardware\.gralloc=minigbm$' /tmp/fixed-vendor/build.prop
+          grep -q '^ro\.hardware\.egl=angle$' /tmp/fixed-vendor/build.prop
+          grep -q '^ro\.hardware\.vulkan=pastel$' /tmp/fixed-vendor/build.prop
+          grep -q '^debug\.hwui\.renderer=skiavk$' /tmp/fixed-vendor/build.prop
           grep -q 'vendor.all.modules.ready 1' /tmp/fixed-vendor/etc/init/init.poplar.rc
           grep -q 'service watchdogd /system/bin/watchdogd 10 20' /tmp/fixed-vendor/etc/init/init.poplar.rc
+          grep -q 'setprop sys.usb.controller musb-hdrc' /tmp/fixed-vendor/etc/init/init.poplar.rc
+          grep -q 'musb-hdrc/device/cmode 1' /tmp/fixed-vendor/etc/init/init.poplar.rc
+          grep -q 'setprop persist.sys.usb.config adb' /tmp/fixed-vendor/etc/init/init.poplar.rc
+          grep -q 'setprop sys.usb.config adb' /tmp/fixed-vendor/etc/init/init.poplar.rc
           grep -q '^ro\.vendor\.rc=/vendor/etc/init/hw/$' /tmp/fixed-vendor/build.prop
           grep -q 'setprop vendor.all.modules.ready 1' /tmp/fixed-vendor/etc/init/hw/init.mt8786.rc
           grep -q 'wait_for_prop vendor.all.modules.ready 1' /tmp/fixed-vendor/etc/init/hw/init.mt8786.rc
+          grep -q 'setprop vendor.all.modules.ready 1' /tmp/fixed-vendor/etc/init/hw/init.target.rc
+          ! grep -q 'insmod /vendor_dlkm/' /tmp/fixed-vendor/etc/init/hw/init.target.rc
           cp /tmp/fixed-vendor/etc/init/init.poplar.rc "$ART_DIR/init-poplar-from-vendor.txt"
           {
             echo "Fixed partitions built from commit: $GITHUB_SHA"

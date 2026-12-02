@@ -25,3 +25,11 @@ service watchdogd /system/bin/watchdogd 10 20
     seclabel u:r:watchdogd:s0
 
 import /vendor/etc/init/hw/init.target.rc
+
+on boot && property:ro.debuggable=1
+    setprop sys.usb.controller musb-hdrc
+    write /sys/class/udc/musb-hdrc/device/cmode 1
+
+on property:ro.debuggable=1 && property:sys.usb.configfs=1 && property:persist.sys.usb.config=none && property:sys.usb.state=none
+    setprop persist.sys.usb.config adb
+    setprop sys.usb.config adb

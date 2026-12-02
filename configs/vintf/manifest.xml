@@ -24,9 +24,9 @@
         <fqname>ICameraProvider/internal/0</fqname>
     </hal>
     <hal format="hidl">
-        <name>android.hardware.keymaster</name>
+        <name>android.hardware.graphics.composer</name>
         <transport>hwbinder</transport>
-        <fqname>@4.1::IKeymasterDevice/default</fqname>
+        <fqname>@2.4::IComposer/default</fqname>
     </hal>
     <hal format="aidl">
         <name>android.hardware.soundtrigger3</name>
@@ -64,10 +64,6 @@
     <hal format="aidl">
         <name>vendor.mediatek.hardware.camera.postproc</name>
         <fqname>IPostDevice/default</fqname>
-    </hal>
-    <hal format="aidl">
-        <name>vendor.mediatek.hardware.composer_ext</name>
-        <fqname>IComposerExt/default</fqname>
     </hal>
     <hal format="aidl">
         <name>vendor.mediatek.hardware.dmc</name>

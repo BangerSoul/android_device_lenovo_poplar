@@ -22,6 +22,8 @@ vendor.af.dynamic.sleeptime.enable=true
 persist.sys.brightness.max=4095
 
 # Graphics & Gralloc
-ro.hardware.egl=mali
-ro.hardware.vulkan=mali
+ro.hardware.hwcomposer=drm
+ro.hardware.gralloc=minigbm
+ro.hardware.egl=angle
+ro.hardware.vulkan=pastel
 debug.hwui.renderer=skiavk
