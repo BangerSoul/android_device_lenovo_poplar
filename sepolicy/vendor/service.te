@@ -1,0 +1,24 @@
+# MediaTek AIDL service types not declared in HIDL-era sepolicy_vndr
+type mtk_hal_pq_service,            protected_service, hal_service_type, service_manager_type;
+type mtk_hal_composer_ext_service,  protected_service, hal_service_type, service_manager_type;
+type mtk_hal_mmagent_service,       protected_service, hal_service_type, service_manager_type;
+type mtk_hal_mms_service,           protected_service, hal_service_type, service_manager_type;
+type mtk_hal_power_service,         protected_service, hal_service_type, service_manager_type;
+type mtk_hal_applist_service,       protected_service, hal_service_type, service_manager_type;
+type mtk_hal_audio_service,         protected_service, hal_service_type, service_manager_type;
+type mtk_hal_nvramagent_service,    protected_service, hal_service_type, service_manager_type;
+type mtk_hal_lbs_service,           protected_service, hal_service_type, service_manager_type;
+type mtk_hal_aee_service,           protected_service, hal_service_type, service_manager_type;
+type mtk_hal_gpuserv_service,       service_manager_type;
+type mtk_hal_isphal_service,        protected_service, hal_service_type, service_manager_type;
+type mtk_hal_bgs_service,           protected_service, hal_service_type, service_manager_type;
+type mtk_hal_atms_service,          protected_service, hal_service_type, service_manager_type;
+type mtk_hal_postproc_service,      protected_service, hal_service_type, service_manager_type;
+type mtk_hal_aov_service,           protected_service, hal_service_type, service_manager_type;
+type mtk_hal_uievent_service,       protected_service, hal_service_type, service_manager_type;
+type mtk_hal_batching_service,      protected_service, hal_service_type, service_manager_type;
+type mtk_hal_mmlpq_service,         protected_service, hal_service_type, service_manager_type;
+type mtk_hal_em_service,            protected_service, hal_service_type, service_manager_type;
+type mtk_hal_log_service,           protected_service, hal_service_type, service_manager_type;
+type mtk_hal_atci_service,          protected_service, hal_service_type, service_manager_type;
+type mtk_hal_dmc_service,           protected_service, hal_service_type, service_manager_type;

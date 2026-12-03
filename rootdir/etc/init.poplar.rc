@@ -1,6 +1,20 @@
 # Device-specific init hooks for Lenovo TB311FU (poplar).
 # GKI DLKM loading and vendor.all.modules.ready=1 are owned by Stock init.mtkgki.rc (insmod_sh).
 
+on init
+    # Stock MediaTek init.mt8786.rc and composer@3.3-service expect /dev/cpuset/{sf,display}.
+    mkdir /dev/cpuset/sf
+    copy /dev/cpuset/cpus /dev/cpuset/sf/cpus
+    copy /dev/cpuset/mems /dev/cpuset/sf/mems
+    chown system system /dev/cpuset/sf /dev/cpuset/sf/tasks /dev/cpuset/sf/cgroup.procs
+    write /dev/cpuset/sf/cpus 0-7
+
+    mkdir /dev/cpuset/display
+    copy /dev/cpuset/cpus /dev/cpuset/display/cpus
+    copy /dev/cpuset/mems /dev/cpuset/display/mems
+    chown system system /dev/cpuset/display /dev/cpuset/display/tasks /dev/cpuset/display/cgroup.procs
+    write /dev/cpuset/display/cpus 6-7
+
 on fs
     # Pet MediaTek TOPRGU hardware watchdog once mtk_wdt.ko exposes /dev/watchdog.
     start watchdogd

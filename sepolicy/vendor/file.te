@@ -1,0 +1,2 @@
+# Custom file types for Lenovo TB311FU (poplar)
+type lenovocust_file, file_type;

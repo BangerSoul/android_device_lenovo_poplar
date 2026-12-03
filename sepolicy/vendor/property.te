@@ -1,0 +1,4 @@
+# NVRAM / Lenovo device properties set by vendor daemons
+vendor_restricted_prop(vendor_mtk_service_wifi_nvram_prop)
+vendor_restricted_prop(vendor_mtk_service_connxo_nvram_prop)
+vendor_restricted_prop(vendor_lenovo_btaddr_prop)

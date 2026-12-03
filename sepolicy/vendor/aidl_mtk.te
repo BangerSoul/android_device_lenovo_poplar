@@ -1,0 +1,173 @@
+# MediaTek Stock 36.417 AIDL binder & device-specific SELinux rules
+
+# --- Minimal domains for shipped Stock services missing from HIDL-era sepolicy_vndr ---
+type mtkpower_applist, domain;
+type mtkpower_applist_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(mtkpower_applist)
+binder_use(mtkpower_applist)
+add_service(mtkpower_applist, mtk_hal_applist_service)
+binder_call(mtkpower_applist, mtk_hal_power)
+binder_call(mtk_hal_power, mtkpower_applist)
+allow { system_server surfaceflinger mtk_hal_power } mtk_hal_applist_service:service_manager find;
+
+type mtk_hal_gpuserv, domain;
+type mtk_hal_gpuserv_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(mtk_hal_gpuserv)
+binder_use(mtk_hal_gpuserv)
+add_service(mtk_hal_gpuserv, mtk_hal_gpuserv_service)
+
+type mtk_lbs_service, domain;
+type mtk_lbs_service_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(mtk_lbs_service)
+binder_use(mtk_lbs_service)
+vndbinder_use(mtk_lbs_service)
+add_service(mtk_lbs_service, mtk_hal_lbs_service)
+binder_call(mtk_lbs_service, mtk_hal_gnss)
+binder_call(mtk_hal_gnss, mtk_lbs_service)
+binder_call(system_server, mtk_lbs_service)
+binder_call(mtk_lbs_service, system_server)
+allow { system_server mtk_hal_gnss mnld } mtk_hal_lbs_service:service_manager find;
+
+type hal_dms_default, domain;
+type hal_dms_default_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(hal_dms_default)
+hwbinder_use(hal_dms_default)
+
+# --- AIDL /dev/binder permissions for MediaTek HAL servers already in sepolicy_vndr ---
+binder_use(hal_graphics_composer_default)
+add_service(hal_graphics_composer_default, mtk_hal_composer_ext_service)
+allow { surfaceflinger system_server } mtk_hal_composer_ext_service:service_manager find;
+binder_call(surfaceflinger, hal_graphics_composer_default)
+binder_call(hal_graphics_composer_default, surfaceflinger)
+
+binder_use(mtk_hal_pq)
+add_service(mtk_hal_pq, mtk_hal_pq_service)
+allow {
+    surfaceflinger
+    system_server
+    audioserver
+    cameraserver
+    mediacodec
+    mediaserver
+    hal_graphics_composer_default
+    mtk_hal_mms
+    mtk_hal_c2
+} mtk_hal_pq_service:service_manager find;
+binder_call({ surfaceflinger system_server cameraserver mediacodec mediaserver hal_graphics_composer_default mtk_hal_mms mtk_hal_c2 }, mtk_hal_pq)
+binder_call(mtk_hal_pq, { surfaceflinger hal_graphics_composer_default mtk_hal_mmagent mtk_hal_mms })
+
+binder_use(mtk_hal_mmagent)
+add_service(mtk_hal_mmagent, mtk_hal_mmagent_service)
+allow {
+    surfaceflinger
+    system_server
+    cameraserver
+    hal_graphics_composer_default
+    mtk_hal_pq
+    mtk_hal_mms
+    mtk_hal_c2
+} mtk_hal_mmagent_service:service_manager find;
+binder_call({ mtk_hal_pq hal_graphics_composer_default mtk_hal_mms cameraserver surfaceflinger }, mtk_hal_mmagent)
+
+binder_use(mtk_hal_mms)
+add_service(mtk_hal_mms, mtk_hal_mms_service)
+allow {
+    surfaceflinger
+    system_server
+    audioserver
+    cameraserver
+    mediacodec
+    mediaserver
+    hal_graphics_composer_default
+    mtk_hal_pq
+    mtk_hal_c2
+} mtk_hal_mms_service:service_manager find;
+binder_call({ surfaceflinger system_server cameraserver mediacodec mediaserver hal_graphics_composer_default mtk_hal_pq mtk_hal_c2 }, mtk_hal_mms)
+
+binder_use(mtk_hal_power)
+add_service(mtk_hal_power, mtk_hal_power_service)
+allow {
+    surfaceflinger
+    system_server
+    audioserver
+    cameraserver
+    mediacodec
+    mediaserver
+    hal_graphics_composer_default
+    hal_audio_default
+    mtk_hal_camera
+    mtk_hal_c2
+} mtk_hal_power_service:service_manager find;
+binder_call({ surfaceflinger system_server audioserver cameraserver mediacodec mediaserver hal_graphics_composer_default hal_audio_default mtk_hal_camera mtk_hal_c2 }, mtk_hal_power)
+
+binder_use(hal_audio_default)
+add_service(hal_audio_default, mtk_hal_audio_service)
+allow { audioserver system_server bluetooth } mtk_hal_audio_service:service_manager find;
+binder_call({ audioserver system_server }, hal_audio_default)
+binder_call(hal_audio_default, { audioserver system_server })
+
+binder_use(mtk_hal_nvramagent)
+add_service(mtk_hal_nvramagent, mtk_hal_nvramagent_service)
+allow {
+    system_server
+    audioserver
+    hal_audio_default
+    mtk_hal_wifi
+    mtk_hal_bluetooth
+    mtk_hal_sensors
+    mtk_hal_camera
+} mtk_hal_nvramagent_service:service_manager find;
+binder_call({ system_server audioserver hal_audio_default mtk_hal_wifi mtk_hal_bluetooth mtk_hal_sensors mtk_hal_camera }, mtk_hal_nvramagent)
+
+binder_use(mtk_hal_gnss)
+add_service(mtk_hal_gnss, mtk_hal_batching_service)
+allow system_server mtk_hal_batching_service:service_manager find;
+allow mtk_lbs_service hal_gnss_service:service_manager find;
+
+binder_use(mtk_hal_sensors)
+binder_use(mtk_hal_light)
+binder_use(mtk_hal_memtrack)
+binder_use(mediacodec)
+binder_use(mtk_hal_neuralnetworks)
+
+binder_use(mtk_hal_camera)
+add_service(mtk_hal_camera, mtk_hal_isphal_service)
+add_service(mtk_hal_camera, mtk_hal_bgs_service)
+add_service(mtk_hal_camera, mtk_hal_atms_service)
+add_service(mtk_hal_camera, mtk_hal_postproc_service)
+add_service(mtk_hal_camera, mtk_hal_aov_service)
+add_service(mtk_hal_camera, mtk_hal_uievent_service)
+allow { system_server cameraserver } {
+    mtk_hal_isphal_service
+    mtk_hal_bgs_service
+    mtk_hal_atms_service
+    mtk_hal_postproc_service
+    mtk_hal_aov_service
+    mtk_hal_uievent_service
+}:service_manager find;
+
+userdebug_or_eng(`
+    binder_use(aee_hal)
+    add_service(aee_hal, mtk_hal_aee_service)
+')
+
+# --- Device-specific non-AIDL runtime fixes from live boot logs ---
+allow fsck lenovocust_block_device:blk_file rw_file_perms;
+allow e2fs lenovocust_block_device:blk_file rw_file_perms;
+allow init lenovocust_file:dir { mounton r_dir_perms };
+allow init unlabeled:dir mounton;
+
+get_prop(thermal_manager, vendor_thermal_prop)
+
+set_prop(nvram_daemon, vendor_mtk_service_wifi_nvram_prop)
+set_prop(nvram_daemon, vendor_mtk_service_connxo_nvram_prop)
+set_prop(nvram_daemon, vendor_lenovo_btaddr_prop)
+allow nvram_daemon proc_bootconfig:file r_file_perms;
+allow nvram_daemon gsi_public_metadata_file:file r_file_perms;
+
+allow wlan_assistant proc_bootconfig:file r_file_perms;
+allow wlan_assistant sysfs_dt_firmware_android:dir r_dir_perms;
+allow wlan_assistant sysfs_dt_firmware_android:file r_file_perms;
+allow wlan_assistant metadata_file:dir search;
+allow wlan_assistant gsi_metadata_file:dir search;
+allow wlan_assistant gsi_public_metadata_file:file r_file_perms;

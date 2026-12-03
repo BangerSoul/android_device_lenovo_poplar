@@ -1,0 +1,2 @@
+# Device block types for Lenovo TB311FU (poplar)
+type lenovocust_block_device, dev_type;
