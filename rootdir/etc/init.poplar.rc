@@ -6,13 +6,19 @@ on init
     mkdir /dev/cpuset/sf
     copy /dev/cpuset/cpus /dev/cpuset/sf/cpus
     copy /dev/cpuset/mems /dev/cpuset/sf/mems
-    chown system system /dev/cpuset/sf /dev/cpuset/sf/tasks /dev/cpuset/sf/cgroup.procs
+    chown system system /dev/cpuset/sf
+    chown system system /dev/cpuset/sf/tasks
+    chown system system /dev/cpuset/sf/cgroup.procs
+    chmod 0664 /dev/cpuset/sf/tasks
     write /dev/cpuset/sf/cpus 0-7
 
     mkdir /dev/cpuset/display
     copy /dev/cpuset/cpus /dev/cpuset/display/cpus
     copy /dev/cpuset/mems /dev/cpuset/display/mems
-    chown system system /dev/cpuset/display /dev/cpuset/display/tasks /dev/cpuset/display/cgroup.procs
+    chown system system /dev/cpuset/display
+    chown system system /dev/cpuset/display/tasks
+    chown system system /dev/cpuset/display/cgroup.procs
+    chmod 0664 /dev/cpuset/display/tasks
     write /dev/cpuset/display/cpus 6-7
 
 on fs

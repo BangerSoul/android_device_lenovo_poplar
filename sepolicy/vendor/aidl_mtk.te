@@ -122,7 +122,7 @@ binder_call({ system_server audioserver hal_audio_default mtk_hal_wifi mtk_hal_b
 binder_use(mtk_hal_gnss)
 add_service(mtk_hal_gnss, mtk_hal_batching_service)
 allow system_server mtk_hal_batching_service:service_manager find;
-allow mtk_lbs_service hal_gnss_service:service_manager find;
+hal_client_domain(mtk_lbs_service, hal_gnss)
 
 binder_use(mtk_hal_sensors)
 binder_use(mtk_hal_light)
