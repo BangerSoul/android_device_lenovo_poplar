@@ -190,6 +190,7 @@ get_prop(wlan_assistant, vendor_mtk_service_connxo_nvram_prop)
 set_prop(wlan_assistant, vendor_mtk_nvram_ready_wifi_prop)
 
 # PQ AIDL / HWC3 / Gralloc memfd shared-memory & backlight sysfs access
+typeattribute hal_graphics_allocator_default_tmpfs mlstrustedobject;
 allow hal_graphics_allocator_client hal_graphics_allocator_default_tmpfs:file { getattr map read write };
 allow {
     mediaserver
