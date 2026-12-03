@@ -3,9 +3,9 @@
 
 on init
     # Stock MediaTek init.mt8786.rc and composer@3.3-service expect /dev/cpuset/{sf,display}.
+    # Set cpus/mems directly instead of copying /dev/cpuset/{cpus,mems} to avoid vendor_init cgroup getattr denials.
     mkdir /dev/cpuset/sf
-    copy /dev/cpuset/cpus /dev/cpuset/sf/cpus
-    copy /dev/cpuset/mems /dev/cpuset/sf/mems
+    write /dev/cpuset/sf/mems 0
     chown system system /dev/cpuset/sf
     chown system system /dev/cpuset/sf/tasks
     chown system system /dev/cpuset/sf/cgroup.procs
@@ -13,8 +13,7 @@ on init
     write /dev/cpuset/sf/cpus 0-7
 
     mkdir /dev/cpuset/display
-    copy /dev/cpuset/cpus /dev/cpuset/display/cpus
-    copy /dev/cpuset/mems /dev/cpuset/display/mems
+    write /dev/cpuset/display/mems 0
     chown system system /dev/cpuset/display
     chown system system /dev/cpuset/display/tasks
     chown system system /dev/cpuset/display/cgroup.procs

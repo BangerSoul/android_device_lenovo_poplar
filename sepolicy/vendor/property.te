@@ -1,4 +1,21 @@
-# NVRAM / Lenovo device properties set by vendor daemons
+# NVRAM / Lenovo / BoostFwk device properties set by vendor daemons
 vendor_restricted_prop(vendor_mtk_service_wifi_nvram_prop)
 vendor_restricted_prop(vendor_mtk_service_connxo_nvram_prop)
 vendor_restricted_prop(vendor_lenovo_btaddr_prop)
+vendor_public_prop(vendor_mtk_nvram_ready_wifi_prop)
+
+vendor_restricted_prop(vendor_mtk_boostfwk_checkpoint_prop)
+vendor_restricted_prop(vendor_mtk_boostfwk_scroll_duration_h_prop)
+vendor_restricted_prop(vendor_mtk_boostfwk_scroll_duration_v_prop)
+vendor_restricted_prop(vendor_mtk_boostfwk_sbb_touch_duration_prop)
+vendor_restricted_prop(vendor_mtk_boostfwk_scroll_floor_prop)
+vendor_restricted_prop(vendor_mtk_boostfwk_frame_decision_prop)
+
+typeattribute vendor_lenovo_btaddr_prop                   mtk_core_property_type;
+typeattribute vendor_mtk_nvram_ready_wifi_prop            mtk_core_property_type;
+typeattribute vendor_mtk_boostfwk_checkpoint_prop         mtk_core_property_type;
+typeattribute vendor_mtk_boostfwk_scroll_duration_h_prop  mtk_core_property_type;
+typeattribute vendor_mtk_boostfwk_scroll_duration_v_prop  mtk_core_property_type;
+typeattribute vendor_mtk_boostfwk_sbb_touch_duration_prop mtk_core_property_type;
+typeattribute vendor_mtk_boostfwk_scroll_floor_prop       mtk_core_property_type;
+typeattribute vendor_mtk_boostfwk_frame_decision_prop     mtk_core_property_type;

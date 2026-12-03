@@ -1,3 +1,22 @@
-vendor.service.wifi_nvram          u:object_r:vendor_mtk_service_wifi_nvram_prop:s0
-vendor.service.connxo_nvram.file   u:object_r:vendor_mtk_service_connxo_nvram_prop:s0
-ro.odm.lenovo.btaddr               u:object_r:vendor_lenovo_btaddr_prop:s0
+# NVRAM / Lenovo / GPU / Camera / BoostFwk vendor properties
+vendor.service.wifi_nvram              u:object_r:vendor_mtk_service_wifi_nvram_prop:s0
+vendor.service.connxo_nvram.file       u:object_r:vendor_mtk_service_connxo_nvram_prop:s0
+ro.odm.lenovo.btaddr                   u:object_r:vendor_lenovo_btaddr_prop:s0
+ro.odm.lenovo.wifiaddr                 u:object_r:vendor_mtk_nvram_ready_wifi_prop:s0
+
+# Mali GPU driver properties read by SurfaceFlinger / renderengine / apps
+ro.vendor.arm.                         u:object_r:vendor_mtk_gpu_prop:s0
+vendor.mali.                           u:object_r:vendor_mtk_gpu_prop:s0
+persist.vendor.debug.gpud.             u:object_r:vendor_mtk_gpu_prop:s0
+
+# Camera HAL module info properties
+vendor.camera.module.info.main         u:object_r:vendor_mtk_mediatek_prop:s0
+vendor.camera.module.info.front        u:object_r:vendor_mtk_mediatek_prop:s0
+
+# MediaTek BoostFwk properties set by mtk_hal_power
+vendor.boostfwk.rescue.checkpoint      u:object_r:vendor_mtk_boostfwk_checkpoint_prop:s0
+vendor.boostfwk.scroll.duration.h      u:object_r:vendor_mtk_boostfwk_scroll_duration_h_prop:s0
+vendor.boostfwk.scroll.duration.v      u:object_r:vendor_mtk_boostfwk_scroll_duration_v_prop:s0
+vendor.boostfwk.sbb.touch.duration     u:object_r:vendor_mtk_boostfwk_sbb_touch_duration_prop:s0
+vendor.boostfwk.scroll.floor           u:object_r:vendor_mtk_boostfwk_scroll_floor_prop:s0
+vendor.boostfwk.frame.decision         u:object_r:vendor_mtk_boostfwk_frame_decision_prop:s0

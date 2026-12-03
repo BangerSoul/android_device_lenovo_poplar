@@ -1,5 +1,6 @@
 # Allow init.insmod.sh / modprobe to load GKI modules from /system_dlkm
 # (rfkill.ko, libarc4.ko, zram.ko) needed before vendor_dlkm connectivity modules.
-allow init_insmod_sh system_dlkm_file:dir search;
+allow init_insmod_sh system_dlkm_file:dir r_dir_perms;
 allow init_insmod_sh system_dlkm_file:file r_file_perms;
 allow init_insmod_sh system_dlkm_file:system module_load;
+allow init_insmod_sh self:key { read write search };

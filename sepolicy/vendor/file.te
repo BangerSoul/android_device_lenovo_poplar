@@ -1,2 +1,4 @@
 # Custom file types for Lenovo TB311FU (poplar)
 type lenovocust_file, file_type;
+type sysfs_lcd_name, fs_type, sysfs_type;
+type proc_powerhal_cpu_ctrl, fs_type, proc_type;

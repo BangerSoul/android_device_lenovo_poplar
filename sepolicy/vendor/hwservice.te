@@ -1,0 +1,2 @@
+# Vendor HIDL hardware service types missing from base sepolicy_vndr
+type hal_dms_hwservice, hwservice_manager_type;
