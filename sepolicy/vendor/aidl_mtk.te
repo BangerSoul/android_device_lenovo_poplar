@@ -169,7 +169,6 @@ allow fsck lenovocust_block_device:blk_file rw_file_perms;
 allow e2fs lenovocust_block_device:blk_file rw_file_perms;
 allow init lenovocust_file:dir { mounton r_dir_perms };
 allow init unlabeled:dir mounton;
-allow vendor_init vendor_userdir_file:dir create_dir_perms;
 
 get_prop(thermal_manager, vendor_thermal_prop)
 
