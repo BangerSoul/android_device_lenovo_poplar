@@ -189,21 +189,42 @@ get_prop(wlan_assistant, vendor_mtk_service_wifi_nvram_prop)
 get_prop(wlan_assistant, vendor_mtk_service_connxo_nvram_prop)
 set_prop(wlan_assistant, vendor_mtk_nvram_ready_wifi_prop)
 
-# PQ AIDL / HWC3 display & backlight sysfs access
+# PQ AIDL / HWC3 / Gralloc memfd shared-memory & backlight sysfs access
+allow hal_graphics_allocator_client hal_graphics_allocator_default_tmpfs:file { getattr map read write };
+allow {
+    mediaserver
+    hal_cas
+    hal_drm
+    hal_neuralnetworks
+    mtk_hal_camera
+    mtk_hal_gpu
+    mtk_hal_mmagent
+    mtk_hal_pq
+    mtk_hal_sensors
+    mtk_advcamserver
+} hal_graphics_allocator_default_tmpfs:file { getattr map read write };
+
 allow { mtk_hal_pq system_app radio } sysfs_lcd_name:file r_file_perms;
 allow system_server sysfs_lcd_name:file rw_file_perms;
 allow hal_graphics_composer_default sysfs_leds:dir r_dir_perms;
 allow hal_graphics_composer_default sysfs_leds:file rw_file_perms;
+allow mtk_hal_pq sysfs_leds:dir r_dir_perms;
+allow mtk_hal_pq sysfs_leds:lnk_file read;
+allow mtk_hal_pq sysfs_leds:file rw_file_perms;
 
 # Sensors HAL virtual ALS camera query
 allow mtk_hal_sensors fwk_camera_service:service_manager find;
 binder_call(mtk_hal_sensors, cameraserver)
+binder_call(cameraserver, mtk_hal_sensors)
 get_prop(mtk_hal_sensors, camera_config_prop)
 
-# Power HAL / AppList perfmgr & BoostFwk controls
+# Power HAL / AppList perfmgr, touch_boost & BoostFwk controls
 allow mtk_hal_power proc_powerhal_cpu_ctrl:dir r_dir_perms;
 allow mtk_hal_power proc_powerhal_cpu_ctrl:file rw_file_perms;
+allow mtk_hal_power proc_touch_boost:dir r_dir_perms;
+allow mtk_hal_power proc_touch_boost:file rw_file_perms;
 allow mtk_hal_power gpu_device:dir search;
+allow mtk_hal_power dri_device:chr_file rw_file_perms;
 allow system_server proc_powerhal_cpu_ctrl:dir search;
 set_prop(mtk_hal_power, vendor_mtk_boostfwk_checkpoint_prop)
 set_prop(mtk_hal_power, vendor_mtk_boostfwk_scroll_duration_h_prop)
