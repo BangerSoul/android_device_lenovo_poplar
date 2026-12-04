@@ -4,8 +4,8 @@ name: Build Poplar Boot & Vendor Boot Images (lineage-21.0)
 # Plan: Namespace Developer (30-day free trial, max 8x16 = 8 vCPU / 16 GB RAM /
 #       95 GB disk; 32 vCPU total Linux concurrency across active jobs).
 # Rules enforced below:
-#   1. Default runner: Namespace 8x16 (`nscloud-ubuntu-24.04-amd64-8x16-with-features`)
-#      + scratch mount (`/namespace/scratch/swapfile`).
+#   1. Default runner: Namespace 8x16 (`nscloud-ubuntu-24.04-amd64-8x16-with-cache-with-features`)
+#      + 20 GB default Namespace Cache Volume + scratch mount (`/namespace/scratch/swapfile`).
 #   2. `timeout-minutes: 170` — stays under the 180-min (3h) Developer trial cap.
 #   3. `concurrency: cancel-in-progress: true` — supersedes overlapping push/dispatch runs.
 #   4. Fallback: `workflow_dispatch runner='github-free'` runs on public `ubuntu-24.04`.
@@ -39,6 +39,7 @@ on:
       - "recovery/**"
       - "rootdir/**"
       - ".github/workflows/build-boot.yml"
+      - ".github/scripts/**"
 
 concurrency:
   group: build-boot-${{ github.ref }}
@@ -47,7 +48,7 @@ concurrency:
 jobs:
   build_boot_images:
     name: Build Boot + Init Boot + Vendor Boot (${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.runner) || 'namespace-8x16' }})
-    runs-on: ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.runner == 'github-free') && fromJSON('["ubuntu-24.04"]') || fromJSON('["nscloud-ubuntu-24.04-amd64-8x16-with-features", "namespace-features:container.privileged=true;container.mount-scratch=true"]') }}
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.runner == 'github-free') && fromJSON('["ubuntu-24.04"]') || fromJSON('["nscloud-ubuntu-24.04-amd64-8x16-with-cache-with-features", "nscloud-cache-tag-poplar-lineage21", "namespace-features:container.privileged=true;container.mount-scratch=true"]') }}
     timeout-minutes: 170
 
     steps:
@@ -105,6 +106,21 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: src_device
+
+      - name: Prepare ccache mountpoint
+        if: startsWith(runner.name, 'nsc-runner-')
+        run: mkdir -p "$HOME/.ccache"
+
+      - name: Mount Namespace cache volume
+        if: startsWith(runner.name, 'nsc-runner-')
+        uses: namespacelabs/nscloud-cache-action@v1
+        continue-on-error: true
+        with:
+          path: ~/.ccache
+
+      - name: Configure persistent ccache
+        if: startsWith(runner.name, 'nsc-runner-')
+        run: bash "$GITHUB_WORKSPACE/src_device/.github/scripts/setup-ns-ccache.sh"
 
       - name: Sync pruned LineageOS 21.0 workspace
         run: |
@@ -295,8 +311,11 @@ jobs:
           kill "$MON_PID" 2>/dev/null || true
           wait "$MON_PID" 2>/dev/null || true
           trap - EXIT
-          df -h
+          df -h / /cache /namespace/scratch 2>/dev/null || df -h
           free -h
+          if [ "${USE_CCACHE:-0}" = "1" ] && [ -n "${CCACHE_EXEC:-}" ]; then
+            "$CCACHE_EXEC" -s || true
+          fi
           set -euo pipefail
           exit "$build_rc"
 

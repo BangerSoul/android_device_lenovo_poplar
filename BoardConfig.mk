@@ -220,3 +220,6 @@ BUILD_BROKEN_ELF_PREBUILT_PRODUCT_COPY_FILES := true
 
 # Inherit proprietary vendor BoardConfig
 include vendor/lenovo/poplar/BoardConfigVendor.mk
+
+# Wi-Fi HAL: use device-owned libwifi-hal-poplar via the MediaTek slot
+BOARD_WLAN_DEVICE := MediaTek

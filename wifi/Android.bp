@@ -1,0 +1,36 @@
+// Copyright (C) 2024-2026 The LineageOS Project
+//
+// SPDX-License-Identifier: Apache-2.0
+
+cc_library_static {
+    name: "libwifi-hal-poplar",
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+    srcs: [
+        "wifi_hal_poplar.cpp",
+    ],
+    shared_libs: [
+        "libdl",
+        "liblog",
+    ],
+    header_libs: [
+        "libhardware_legacy_headers",
+    ],
+    proprietary: true,
+}
+
+cc_defaults {
+    name: "libwifi-hal-mediatek",
+    shared_libs: [
+        "libdl",
+    ],
+    header_libs: [
+        "libhardware_legacy_headers",
+    ],
+    whole_static_libs: [
+        "//device/lenovo/poplar/wifi:libwifi-hal-poplar",
+    ],
+}

@@ -7,7 +7,8 @@ name: Build LineageOS 21.0 Full ROM (16x32 Pruned)
 #     "Upgrade to unlock" (error: "requesting 16x32, maximum 8x16").
 #   • Full ROM (`m bacon`) needs >= 160 GB disk (16x32 or 32x64) -> apply for free
 #     OSS runners at https://namespace.so/opensource or upgrade to Team/Business.
-#   • Current Developer trial (`8x16`, ~86 GB free) can build `boot-images` cleanly.
+#   • Current Developer trial (`8x16`, ~86 GB free) can build `boot-images` cleanly,
+#     plus persistent 20 GB free-tier Cache Volume (`nscloud-cache-tag-poplar-lineage21`) for ccache.
 # Rules enforced below:
 #   1. Manual `workflow_dispatch` only — prevents git pushes from burning compute.
 #   2. `timeout-minutes: 170` — stays under Developer's 180-min (3h) ceiling.
@@ -62,7 +63,7 @@ concurrency:
 jobs:
   build_rom:
     name: Build ROM (${{ github.event.inputs.target || 'boot-images' }} / ${{ github.event.inputs.runner || 'namespace-8x16' }})
-    runs-on: ${{ (github.event.inputs.runner == 'github-free') && fromJSON('["ubuntu-22.04"]') || ((github.event.inputs.runner == 'namespace-32x64') && fromJSON('["nscloud-ubuntu-22.04-amd64-32x64-with-features", "namespace-features:container.privileged=true;container.mount-scratch=true"]') || ((github.event.inputs.runner == 'namespace-16x32') && fromJSON('["nscloud-ubuntu-22.04-amd64-16x32-with-features", "namespace-features:container.privileged=true;container.mount-scratch=true"]') || fromJSON('["nscloud-ubuntu-22.04-amd64-8x16-with-features", "namespace-features:container.privileged=true;container.mount-scratch=true"]'))) }}
+    runs-on: ${{ (github.event.inputs.runner == 'github-free') && fromJSON('["ubuntu-22.04"]') || ((github.event.inputs.runner == 'namespace-32x64') && fromJSON('["nscloud-ubuntu-22.04-amd64-32x64-with-cache-with-features", "nscloud-cache-tag-poplar-lineage21", "namespace-features:container.privileged=true;container.mount-scratch=true"]') || ((github.event.inputs.runner == 'namespace-16x32') && fromJSON('["nscloud-ubuntu-22.04-amd64-16x32-with-cache-with-features", "nscloud-cache-tag-poplar-lineage21", "namespace-features:container.privileged=true;container.mount-scratch=true"]') || fromJSON('["nscloud-ubuntu-22.04-amd64-8x16-with-cache-with-features", "nscloud-cache-tag-poplar-lineage21", "namespace-features:container.privileged=true;container.mount-scratch=true"]'))) }}
     timeout-minutes: 170
 
     steps:
@@ -120,6 +121,21 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: src_device
+
+      - name: Prepare ccache mountpoint
+        if: startsWith(runner.name, 'nsc-runner-')
+        run: mkdir -p "$HOME/.ccache"
+
+      - name: Mount Namespace cache volume
+        if: startsWith(runner.name, 'nsc-runner-')
+        uses: namespacelabs/nscloud-cache-action@v1
+        continue-on-error: true
+        with:
+          path: ~/.ccache
+
+      - name: Configure persistent ccache
+        if: startsWith(runner.name, 'nsc-runner-')
+        run: bash "$GITHUB_WORKSPACE/src_device/.github/scripts/setup-ns-ccache.sh"
 
       - name: Sync & prune LineageOS 21.0 workspace for full ROM build
         run: |
@@ -290,8 +306,11 @@ jobs:
           wait "$MON_PID" 2>/dev/null || true
           trap - EXIT
           set -euo pipefail
-          df -h / /namespace/scratch 2>/dev/null || df -h
+          df -h / /cache /namespace/scratch 2>/dev/null || df -h
           free -h
+          if [ "${USE_CCACHE:-0}" = "1" ] && [ -n "${CCACHE_EXEC:-}" ]; then
+            "$CCACHE_EXEC" -s || true
+          fi
           exit "$build_rc"
 
       - name: Verify outputs & stage release payload
