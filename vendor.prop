@@ -77,6 +77,24 @@ ro.vendor.mtk_cam_security_support=1
 ro.vendor.mtk_zsdhdr_support=1
 ro.vendor.camera.insensorzoom.support=0
 ro.vendor.camera.isp.support.colorspace=0
+ro.camera.disableHeicUltraHDR=true
+ro.vendor.smvr.p2batch.vga=8
+ro.vendor.smvr.p2batch.hd=4
+ro.vendor.jpeg_decode_sw_opt=1
+persist.vendor.camera3.pipeline.bufnum.min.high_ram.imgo=6
+persist.vendor.camera3.pipeline.bufnum.min.low_ram.imgo=5
+persist.vendor.camera3.pipeline.bufnum.base.imgo=3
+persist.vendor.camera3.pipeline.bufnum.min.high_ram.rrzo=5
+persist.vendor.camera3.pipeline.bufnum.min.low_ram.rrzo=5
+persist.vendor.camera3.pipeline.bufnum.base.rrzo=3
+persist.vendor.camera3.pipeline.bufnum.min.high_ram.lcso=7
+persist.vendor.camera3.pipeline.bufnum.min.low_ram.lcso=6
+persist.vendor.camera3.pipeline.bufnum.base.lcso=4
+persist.vendor.camera3.pipeline.bufnum.min.high_ram.rsso=6
+persist.vendor.camera3.pipeline.bufnum.min.low_ram.rsso=5
+persist.vendor.camera3.pipeline.bufnum.base.rsso=4
+persist.vendor.camera3.pipeline.bufnum.min.high_ram.fdyuv=5
+persist.vendor.camera3.pipeline.bufnum.min.low_ram.fdyuv=5
 
 # Display / PQ / AEE
 ro.vendor.mtk_pq_support=2

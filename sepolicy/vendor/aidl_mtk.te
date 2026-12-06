@@ -256,6 +256,9 @@ allow hal_audio_default mnt_vendor_file:file rw_file_perms;
 # GNSS daemon bootconfig lookup
 allow mnld proc_bootconfig:file r_file_perms;
 
+# Widevine L1 DRM HAL VCU & GenieZone device access
+allow hal_drm_widevine { gz_device vcu_device }:chr_file rw_file_perms;
+
 # AEE debug daemon boot info (userdebug/eng only)
 userdebug_or_eng(`
     allow aee_aedv sysfs_boot_info:file r_file_perms;

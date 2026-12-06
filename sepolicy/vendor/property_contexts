@@ -9,9 +9,18 @@ ro.vendor.arm.                         u:object_r:vendor_mtk_gpu_prop:s0
 vendor.mali.                           u:object_r:vendor_mtk_gpu_prop:s0
 persist.vendor.debug.gpud.             u:object_r:vendor_mtk_gpu_prop:s0
 
-# Camera HAL module info properties
+# Camera & Audio HAL vendor properties
 vendor.camera.module.info.main         u:object_r:vendor_mtk_mediatek_prop:s0
 vendor.camera.module.info.front        u:object_r:vendor_mtk_mediatek_prop:s0
+vendor.camera.sn.main                  u:object_r:vendor_mtk_mediatek_prop:s0
+vendor.camera.sn.front                 u:object_r:vendor_mtk_mediatek_prop:s0
+ro.vendor.afbc.enable                  u:object_r:vendor_mtk_camera_prop:s0
+ro.vendor.videoainr.enable             u:object_r:vendor_mtk_camera_prop:s0
+ro.boot.countrycode                    u:object_r:vendor_mtk_audiohal_prop:s0
+persist.vendor.audio.tuning.def_path   u:object_r:vendor_mtk_audiohal_prop:s0
+vendor.audio.ultrasound                u:object_r:vendor_mtk_audiohal_prop:s0
+vendor.vow.                            u:object_r:vendor_mtk_audiohal_prop:s0
+vendor.mtk.wwan.vote.speech            u:object_r:vendor_mtk_audiohal_prop:s0
 
 # MediaTek BoostFwk properties set by mtk_hal_power
 vendor.boostfwk.rescue.checkpoint      u:object_r:vendor_mtk_boostfwk_checkpoint_prop:s0
