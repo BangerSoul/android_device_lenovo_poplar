@@ -294,9 +294,11 @@ jobs:
           print("Sparse prebuilt targets resolved:", len(sparse_rows))
           PY
 
-          mapfile -t PREBUILT_PATHS < <(repo list -p | grep '^prebuilts/' || true)
-          mapfile -t OTHER_PATHS < <(repo list -p | grep -v '^prebuilts/' || true)
+          mapfile -t PREBUILT_PATHS < <(repo list -a -p | grep '^prebuilts/' || true)
+          mapfile -t OTHER_PATHS < <(repo list -a -p | grep -v '^prebuilts/' || true)
           echo "Sync batches: prebuilts=${#PREBUILT_PATHS[@]} other=${#OTHER_PATHS[@]}"
+          test "${#PREBUILT_PATHS[@]}" -gt 0
+          test "${#OTHER_PATHS[@]}" -gt 100
 
           if [ "${#PREBUILT_PATHS[@]}" -gt 0 ]; then
             repo sync -c -j8 --no-tags --no-clone-bundle --force-sync --optimized-fetch "${PREBUILT_PATHS[@]}"
