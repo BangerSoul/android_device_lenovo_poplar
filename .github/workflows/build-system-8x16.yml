@@ -328,6 +328,11 @@ jobs:
             fi
             git -C "$spath" fetch --depth=1 --filter=blob:none --no-tags origin "$srev"
             git -C "$spath" checkout -q FETCH_HEAD
+            if [ "$spath" = "cts" ]; then
+              mkdir -p "$spath/tests/tests/os/assets"
+              git -C "$spath" show FETCH_HEAD:tests/tests/os/assets/platform_versions.txt > "$spath/tests/tests/os/assets/platform_versions.txt"
+              git -C "$spath" show FETCH_HEAD:tests/tests/os/assets/platform_releases.txt > "$spath/tests/tests/os/assets/platform_releases.txt"
+            fi
             rm -rf "$spath/.git"
           done < /tmp/sparse_prebuilts.tsv
 
