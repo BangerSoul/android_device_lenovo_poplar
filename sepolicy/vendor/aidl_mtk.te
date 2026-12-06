@@ -188,6 +188,7 @@ allow wlan_assistant gsi_public_metadata_file:file r_file_perms;
 get_prop(wlan_assistant, vendor_mtk_service_wifi_nvram_prop)
 get_prop(wlan_assistant, vendor_mtk_service_connxo_nvram_prop)
 set_prop(wlan_assistant, vendor_mtk_nvram_ready_wifi_prop)
+allow vendor_init wmtWifi_device:chr_file w_file_perms;
 
 # PQ AIDL / HWC3 / Gralloc memfd shared-memory & backlight sysfs access
 typeattribute hal_graphics_allocator_default_tmpfs mlstrustedobject;

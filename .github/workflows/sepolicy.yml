@@ -1,19 +1,21 @@
 name: Poplar SEPolicy CI (vendor + recovery)
 
 # Device-scoped SEPolicy CI for the Poplar fixed-partition bundle.
-# Complements tree-level sepolicy CI by checking the device/vendor sepolicy
-# directories that ship with this device + the recovery policy that must
-# support metadata-encrypted decryption.
-#
-# Hardwired artifact paths:
-#   - vendor sepolicy CIL:  $(TARGET_OUT_VENDOR)/etc/selinux/vendor_sepolicy.cil
-#   - recovery sepolicy CIL: $(PRODUCT_OUT)/recovery/etc/selinux/vendor_sepolicy.cil
-#     (recovery policy is built into the recovery image tree; the CIL used at
-#      runtime lives under recovery/etc/selinux/.)
-#   - neverallow artifact:   $(call intermediates-dir-for,ETC,sepolicy_neverallows)/sepolicy_neverallows
+# Verifies AOSP checkpolicy, secilc, sepolicy_neverallows, and sepolicy_test
+# across device/lenovo/poplar/sepolicy, vendor/lenovo/poplar/sepolicy,
+# device/mediatek/sepolicy_vndr, device/lineage/sepolicy, and system/sepolicy.
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Runner backend (namespace-8x16 trial default, github-free public fallback)"
+        required: false
+        type: choice
+        default: namespace-8x16
+        options:
+          - namespace-8x16
+          - github-free
   push:
     branches:
       - lineage-21.0
@@ -22,6 +24,7 @@ on:
       - "device/lineage/sepolicy/**"
       - "system/sepolicy/**"
       - ".github/workflows/sepolicy.yml"
+      - ".github/scripts/**"
       - "BoardConfig.mk"
       - "device.mk"
 
@@ -34,8 +37,8 @@ concurrency:
 
 jobs:
   sepolicy:
-    name: Build + check vendor/recovery sepolicy
-    runs-on: ubuntu-22.04
+    name: Build + check vendor/recovery sepolicy (${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.runner) || 'namespace-8x16' }})
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.runner == 'github-free') && fromJSON('["ubuntu-24.04"]') || fromJSON('["nscloud-ubuntu-24.04-amd64-8x16-with-cache-with-features", "nscloud-cache-tag-poplar-lineage21", "namespace-features:container.privileged=true;container.mount-scratch=true"]') }}
     timeout-minutes: 120
 
     steps:
@@ -43,7 +46,12 @@ jobs:
         run: |
           sudo rm -rf \
             /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/share/swift \
-            /opt/hostedtoolcache/CodeQL /opt/az /opt/google/chrome /opt/microsoft || true
+            /usr/local/.ghcup /usr/local/share/boost /usr/local/share/powershell \
+            /usr/local/share/chromium /opt/az /opt/google/chrome /opt/microsoft \
+            /opt/pipx /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/Ruby \
+            /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/go /usr/local/julia* \
+            /usr/share/miniconda /usr/local/aws* /usr/local/google-cloud-sdk \
+            /usr/share/gradle* /usr/share/kotlinc /usr/share/maven* || true
           sudo docker system prune -af || true
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -56,11 +64,36 @@ jobs:
           sudo apt-get clean
           df -h /
 
+      - name: Install repo tool
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/.local/bin/repo"
+          chmod +x "$HOME/.local/bin/repo"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          git config --global user.name "CI Builder"
+          git config --global user.email "ci-builder@users.noreply.github.com"
+          git config --global color.ui false
+
       - name: Checkout device tree
         uses: actions/checkout@v4
         with:
           path: src_device
           fetch-depth: 1
+
+      - name: Prepare ccache mountpoint
+        if: startsWith(runner.name, 'nsc-runner-')
+        run: mkdir -p "$HOME/.ccache"
+
+      - name: Mount Namespace cache volume
+        if: startsWith(runner.name, 'nsc-runner-')
+        uses: namespacelabs/nscloud-cache-action@v1
+        continue-on-error: true
+        with:
+          path: ~/.ccache
+
+      - name: Configure persistent ccache
+        if: startsWith(runner.name, 'nsc-runner-')
+        run: bash "$GITHUB_WORKSPACE/src_device/.github/scripts/setup-ns-ccache.sh"
 
       - name: Sync minimal LineageOS workspace for sepolicy build
         run: |
@@ -69,196 +102,263 @@ jobs:
             -u https://github.com/LineageOS/android.git -b lineage-21.0 \
             --groups=default,-darwin,-cts,-notdefault
           mkdir -p .repo/local_manifests
+          curl -fsSL \
+            https://raw.githubusercontent.com/minimal-manifest-twrp/platform_manifest_twrp_aosp/twrp-14.1/remove-minimal.xml \
+            -o /tmp/remove-minimal.xml
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
           from pathlib import Path
 
-          root = ET.Element("manifest")
-          seen = set()
-
-          def add_rm(path):
-              if path and path not in seen:
-                  seen.add(path)
-                  ET.SubElement(root, "remove-project", {"path": path, "optional": "true"})
-
-          # Keep minimal projects needed to build sepolicy + device vendor sepolicy
-          # and to fetch vendor/device sepolicy dirs for this device.
-          keep = {
-              "system/sepolicy",
-              "device/lineage/sepolicy",
-              "vendor/lineage",
-              "build",
-              "prebuilts/clang/host/linux-x86",
-              "prebuilts/build-tools",
-              "prebuilts/tools-lineage",
+          rm_tree = ET.parse("/tmp/remove-minimal.xml")
+          rm_root = rm_tree.getroot()
+          keep_aosp = {
+              "hardware/google/interfaces",
+              "hardware/google/pixel",
+              "frameworks/opt/net/wifi",
+              "external/wpa_supplicant_8",
           }
-          tree = ET.parse(".repo/manifests/default.xml").getroot()
-          for proj in tree.findall("project"):
-              path = proj.get("path") or ""
-              name = proj.get("name") or ""
-              if path in keep or name in keep:
-                  continue
-              ET.SubElement(root, "remove-project", {"path": path, "optional": "true"})
+          for el in list(rm_root.findall("remove-project")):
+              if el.get("path") in keep_aosp or el.get("name") in keep_aosp:
+                  rm_root.remove(el)
+              else:
+                  el.set("optional", "true")
 
-          ET.indent(root, space="    ")
-          ET.ElementTree(root).write(".repo/local_manifests/prune-unused.xml", encoding="utf-8", xml_declaration=True)
-          print("Pre-sync remove-project entries:", len(seen))
+          keep_lineage = {
+              "android",
+              "device/lineage/sepolicy",
+              "hardware/lineage/compat",
+              "hardware/lineage/interfaces",
+              "hardware/lineage/livedisplay",
+              "prebuilts/kernel-build-tools",
+              "prebuilts/tools-lineage",
+              "vendor/lineage",
+          }
+
+          already_paths = {e.get("path") for e in rm_root.findall("remove-project") if e.get("path")}
+          already_names = {e.get("name") for e in rm_root.findall("remove-project") if e.get("name")}
+
+          lineage_snip = Path(".repo/manifests/snippets/lineage.xml")
+          if lineage_snip.is_file():
+              lroot = ET.parse(lineage_snip).getroot()
+              for p in lroot.findall("project"):
+                  path = p.get("path", p.get("name"))
+                  name = p.get("name")
+                  if path in keep_lineage or path in already_paths or name in already_names:
+                      continue
+                  el = ET.SubElement(rm_root, "remove-project", {"optional": "true"})
+                  if p.get("path"):
+                      el.set("path", path)
+                  else:
+                      el.set("name", name)
+
+          for heavy in (
+              "prebuilts/abi-dumps/ndk",
+              "prebuilts/abi-dumps/platform",
+              "prebuilts/abi-dumps/vndk",
+              "prebuilts/clang/kernel/linux-x86/clang-r416183b",
+              "prebuilts/gradle-plugin",
+              "cts",
+          ):
+              if heavy not in already_paths:
+                  ET.SubElement(rm_root, "remove-project", {"path": heavy, "optional": "true"})
+
+          ET.indent(rm_root, space="    ")
+          rm_tree.write(".repo/local_manifests/prune-unused.xml", encoding="utf-8", xml_declaration=True)
+          print("Total pruned projects:", len(rm_root.findall("remove-project")))
           PY
           repo sync -c -j8 --no-tags --no-clone-bundle --force-sync --optimized-fetch
-          df -h /
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("build/soong/java/ravenwood.go")
+          if p.is_file():
+              src = p.read_text()
+              needle = "\t\tlibModule := ctx.GetDirectDepWithTag(lib, ravenwoodLibContentTag)\n"
+              guard = (
+                  needle
+                  + "\t\tif libModule == nil {\n"
+                  + "\t\t\tif ctx.Config().AllowMissingDependencies() {\n"
+                  + "\t\t\t\tctx.AddMissingDependencies([]string{lib})\n"
+                  + "\t\t\t} else {\n"
+                  + '\t\t\t\tctx.PropertyErrorf("lib", "missing dependency %q", lib)\n'
+                  + "\t\t\t}\n"
+                  + "\t\t\tcontinue\n"
+                  + "\t\t}\n"
+              )
+              if "if libModule == nil" not in src and needle in src:
+                  p.write_text(src.replace(needle, guard, 1))
+                  print("Applied ravenwood.go AllowMissingDependencies guard")
+          PY
+          rm -rf \
+            .repo/project-objects .repo/projects .repo/repo .repo/manifests.git .repo/TRACE_FILE \
+            prebuilts/rust/darwin-x86 \
+            prebuilts/rust/windows-x86 \
+            prebuilts/rust/linux-musl-x86 \
+            prebuilts/rust/linux-x86/1.73.0 \
+            prebuilts/rust/linux-x86/1.74.1 \
+            prebuilts/clang/host/linux-x86/clang-r498229b \
+            prebuilts/clang/host/linux-x86/clang-r487747c \
+            prebuilts/clang/host/linux-x86/clang-r475365b \
+            prebuilts/clang/host/linux-x86/clang-r450784e \
+            prebuilts/android-emulator
+          SWAP_TARGET="/ci-swapfile"
+          SWAP_SIZE_MB=12288
+          if [ -d /namespace/scratch ]; then
+            SWAP_TARGET="/namespace/scratch/swapfile"
+          fi
+          if [ ! -f "$SWAP_TARGET" ]; then
+            sudo fallocate -l "${SWAP_SIZE_MB}M" "$SWAP_TARGET" || sudo dd if=/dev/zero of="$SWAP_TARGET" bs=1M count="$SWAP_SIZE_MB" status=none
+            sudo chmod 600 "$SWAP_TARGET"
+            sudo mkswap "$SWAP_TARGET"
+          fi
+          sudo swapon "$SWAP_TARGET" || echo "WARN: swapon unavailable on this runner; continuing with physical RAM"
+          sudo sysctl -w vm.swappiness=10 || true
+          df -h / /namespace/scratch 2>/dev/null || df -h
+          free -h
 
-      - name: Stage device, vendor, and device-lineage sepolicy
+      - name: Stage device, vendor, and MediaTek trees
         run: |
           WORK="$HOME/work"
-          mkdir -p "$WORK/device/lenovo" "$WORK/vendor/lenovo" "$WORK/device/lineage"
+          mkdir -p "$WORK/device/lenovo" "$WORK/vendor/lenovo" "$WORK/hardware" "$WORK/device/mediatek"
+          rm -rf "$WORK/device/lenovo/poplar" "$WORK/vendor/lenovo/poplar" \
+                 "$WORK/hardware/mediatek" "$WORK/device/mediatek/sepolicy_vndr"
           cp -a "$GITHUB_WORKSPACE/src_device" "$WORK/device/lenovo/poplar"
           git clone --depth=1 -b lineage-21.0 \
             https://github.com/BangerSoul/proprietary_vendor_lenovo_poplar.git \
             "$WORK/vendor/lenovo/poplar"
           git clone --depth=1 -b lineage-21 \
-            https://github.com/LineageOS/android_device_lineage_sepolicy.git \
-            "$WORK/device/lineage/sepolicy"
+            https://github.com/LineageOS/android_hardware_mediatek.git \
+            "$WORK/hardware/mediatek"
+          git clone --depth=1 -b lineage-21 \
+            https://github.com/LineageOS/android_device_mediatek_sepolicy_vndr.git \
+            "$WORK/device/mediatek/sepolicy_vndr"
 
-      - name: Build vendor + recovery sepolicy artifacts
+      - name: Build vendor + recovery sepolicy and run AOSP neverallow checks
         run: |
           cd "$HOME/work"
           export LC_ALL=C SKIP_ABI_CHECKS=true ALLOW_MISSING_DEPENDENCIES=true GOGC=50 GOMAXPROCS=2
           set +e +u
           set +o pipefail
           source build/envsetup.sh
-          lunch lineage_poplar-userdebug
+          if [[ -f build/release/build_config/ap2a.scl ]]; then
+            lunch lineage_poplar-ap2a-userdebug
+          else
+            lunch lineage_poplar-userdebug
+          fi
           lunch_rc=$?
           ((lunch_rc == 0)) || exit "$lunch_rc"
-
-          # Hardwired target names from system/sepolicy/Android.bp:
-          #   vendor_sepolicy.cil / recovery_sepolicy.cil / sepolicy_neverallows
-          # Build them explicitly rather than relying on a guessed dist path.
-          m \
+          BUILD_JOBS=2
+          if [ "$(nproc)" -ge 8 ]; then
+            BUILD_JOBS=4
+          fi
+          m -j"$BUILD_JOBS" \
             vendor_sepolicy.cil \
             recovery_sepolicy.cil \
             sepolicy_neverallows \
+            precompiled_sepolicy \
+            sepolicy.recovery \
+            sepolicy_test \
             vendor_file_contexts \
-            recovery_file_contexts || true
-
+            recovery_file_contexts \
+            checkpolicy
+          build_rc=$?
           set -euo pipefail
+          echo "m exit code: $build_rc"
+          exit "$build_rc"
 
-          echo "=== CIL / neverallow artifacts present in tree ==="
-          find out -type f \( \
-            -name "vendor_sepolicy.cil" \
-            -o -name "recovery_sepolicy.cil" \
-            -o -name "sepolicy_neverallows" \
-            -o -name "vendor_file_contexts" \
-            -o -name "recovery_file_contexts" \
-          \) | sort
-          echo "=== count ==="
-          find out -type f \( \
-            -name "vendor_sepolicy.cil" \
-            -o -name "recovery_sepolicy.cil" \
-            -o -name "sepolicy_neverallows" \
-          \) | wc -l
-          df -h /
-
-      - name: Locate hardwired vendor/recovery CIL paths
+      - name: Locate built sepolicy artifacts
         id: locate
         run: |
+          cd "$HOME/work"
           set -euo pipefail
 
-          # Vendor sepolicy CIL is installed to /vendor/etc/selinux/ in the
-          # product tree. In buildexports that is:
-          #   out/target/product/<device>/vendor/etc/selinux/vendor_sepolicy.cil
-          VENDOR_CIL=""
-          if [ -f "out/target/product/poplar/vendor/etc/selinux/vendor_sepolicy.cil" ]; then
-            VENDOR_CIL="out/target/product/poplar/vendor/etc/selinux/vendor_sepolicy.cil"
-          fi
+          VENDOR_CIL="out/target/product/poplar/vendor/etc/selinux/vendor_sepolicy.cil"
+          test -s "$VENDOR_CIL" || VENDOR_CIL="$(find out -type f -name vendor_sepolicy.cil | head -n1 || true)"
 
-          # Recovery sepolicy CIL is built into the recovery image tree under
-          # recovery/etc/selinux/. The prebuilt CIL shipped to recovery is:
-          #   out/target/product/<device>/recovery/etc/selinux/vendor_sepolicy.cil
-          RECOVERY_CIL=""
-          if [ -f "out/target/product/poplar/recovery/etc/selinux/vendor_sepolicy.cil" ]; then
-            RECOVERY_CIL="out/target/product/poplar/recovery/etc/selinux/vendor_sepolicy.cil"
-          fi
-
-          # sepolicy_neverallows is an intermediates ETC target:
-          #   out/soong/generic/obj/ETC/sepolicy_neverallows_intermediates/sepolicy_neverallows
-          # (path varies by variant). Search the tree for the real file.
-          NA=""
-          for candidate in \
-            out/soong/generic/obj/ETC/sepolicy_neverallows_intermediates/sepolicy_neverallows \
-            out/target/product/poplar/obj/ETC/sepolicy_neverallows_intermediates/sepolicy_neverallows \
-            out/soong/generic/target/product/poplar/obj/ETC/sepolicy_neverallows_intermediates/sepolicy_neverallows; do
-            if [ -f "$candidate" ]; then
-              NA="$candidate"
-              break
-            fi
-          done
-
-          # Fallback search if the above paths are empty: report the first CILs found.
-          if [ -z "$VENDOR_CIL" ]; then
-            VENDOR_CIL="$(find out -type f -name vendor_sepolicy.cil | head -n1 || true)"
-          fi
-          if [ -z "$RECOVERY_CIL" ]; then
-            RECOVERY_CIL="$(find out -type f -name recovery_sepolicy.cil | head -n1 || true)"
-          fi
-          if [ -z "$NA" ]; then
-            NA="$(find out -type f -name sepolicy_neverallows | head -n1 || true)"
-          fi
+          RECOVERY_CIL="$(find out -type f -name recovery_sepolicy.cil | head -n1 || true)"
+          PRECOMPILED="$(find out -path '*/vendor/etc/selinux/precompiled_sepolicy' -o -name precompiled_sepolicy | head -n1 || true)"
+          VENDOR_CONF="$(find out/soong/.intermediates -type f -name vendor_sepolicy.conf | head -n1 || true)"
+          RECOVERY_CONF="$(find out/soong/.intermediates -type f -name recovery_sepolicy.conf | head -n1 || true)"
+          NA="$(find out -type f -name sepolicy_neverallows | head -n1 || true)"
 
           echo "vendor_cil=$VENDOR_CIL" >> "$GITHUB_OUTPUT"
           echo "recovery_cil=$RECOVERY_CIL" >> "$GITHUB_OUTPUT"
+          echo "precompiled=$PRECOMPILED" >> "$GITHUB_OUTPUT"
+          echo "vendor_conf=$VENDOR_CONF" >> "$GITHUB_OUTPUT"
+          echo "recovery_conf=$RECOVERY_CONF" >> "$GITHUB_OUTPUT"
           echo "neverallow=$NA" >> "$GITHUB_OUTPUT"
 
           echo "vendor_cil=$VENDOR_CIL"
           echo "recovery_cil=$RECOVERY_CIL"
+          echo "precompiled=$PRECOMPILED"
+          echo "vendor_conf=$VENDOR_CONF"
+          echo "recovery_conf=$RECOVERY_CONF"
           echo "neverallow=$NA"
 
-      - name: Run checkpolicy on vendor sepolicy CIL
-        if: steps.locate.outputs.vendor_cil != ''
-        run: |
-          CIL="${{ steps.locate.outputs.vendor_cil }}"
-          echo "Checking: $CIL"
-          checkpolicy -M -c "$CIL" || {
-            echo "::error::checkpolicy failed on vendor sepolicy CIL"
-            exit 1
-          }
-          echo "checkpolicy OK on vendor sepolicy CIL"
+          test -s "$VENDOR_CIL"
+          test -s "$RECOVERY_CIL"
+          test -s "$PRECOMPILED"
+          test -s "$NA"
 
-      - name: Run checkpolicy on recovery sepolicy CIL
-        if: steps.locate.outputs.recovery_cil != ''
+      - name: Run checkpolicy on vendor and recovery policy confs
         run: |
-          CIL="${{ steps.locate.outputs.recovery_cil }}"
-          echo "Checking: $CIL"
-          checkpolicy -M -c "$CIL" || {
-            echo "::error::checkpolicy failed on recovery sepolicy CIL"
-            exit 1
-          }
-          echo "checkpolicy OK on recovery sepolicy CIL"
+          cd "$HOME/work"
+          set -euo pipefail
+          CHECKPOLICY="$(find out/host out/soong/host -type f -name checkpolicy -executable 2>/dev/null | head -n1 || true)"
+          if [ -z "$CHECKPOLICY" ]; then
+            CHECKPOLICY="$(command -v checkpolicy)"
+          fi
+          for label_conf in \
+            "vendor:${{ steps.locate.outputs.vendor_conf }}" \
+            "recovery:${{ steps.locate.outputs.recovery_conf }}"; do
+            label="${label_conf%%:*}"
+            conf="${label_conf#*:}"
+            test -s "$conf"
+            echo "Running checkpolicy -C -M -c 30 on $label ($conf)"
+            "$CHECKPOLICY" -C -M -c 30 -o "/tmp/${label}_check.cil" "$conf"
+            test -s "/tmp/${label}_check.cil"
+            echo "checkpolicy OK on $label"
+          done
 
-      - name: Fail if no vendor/recovery CIL was produced
-        if: steps.locate.outputs.vendor_cil == '' && steps.locate.outputs.recovery_cil == ''
+      - name: Run secilc and verify device sepolicy rules
         run: |
-          echo "::error::No vendor_sepolicy.cil or recovery_sepolicy.cil was produced."
-          echo "::error::The build did not exercise the device/vendor/recovery sepolicy path."
-          exit 1
+          cd "$HOME/work"
+          set -euo pipefail
+          SECILC="$(find out/host out/soong/host -type f -name secilc -executable 2>/dev/null | head -n1 || true)"
+          if [ -z "$SECILC" ]; then
+            SECILC="$(command -v secilc)"
+          fi
+          RECOVERY_CIL="${{ steps.locate.outputs.recovery_cil }}"
+          VENDOR_CIL="${{ steps.locate.outputs.vendor_cil }}"
 
-      - name: Run neverallow checks on the merged policy
-        if: steps.locate.outputs.neverallow != ''
+          echo "Running secilc on recovery CIL ($RECOVERY_CIL)"
+          "$SECILC" -m -M true -G -c 30 "$RECOVERY_CIL" -o /tmp/recovery_sepolicy.bin -f /dev/null
+          test -s /tmp/recovery_sepolicy.bin
+
+          echo "Verifying device rules in vendor_sepolicy.cil ($VENDOR_CIL)"
+          for pattern in \
+            "wmtWifi_device" \
+            "vendor_init" \
+            "sysfs_lcd_name" \
+            "hal_graphics_allocator_default_tmpfs"; do
+            grep -q "$pattern" "$VENDOR_CIL" || {
+              echo "::error::Missing expected symbol '$pattern' in $VENDOR_CIL"
+              exit 1
+            }
+          done
+          echo "secilc and device sepolicy verification OK"
+
+      - name: Verify neverallow artifact output
         run: |
+          cd "$HOME/work"
+          set -euo pipefail
           NA="${{ steps.locate.outputs.neverallow }}"
-          echo "Checking neverallows: $NA"
-          if grep -qE "neverallow.*violation" "$NA" || grep -qE "ERROR" "$NA"; then
-            echo "::error::neverallow violations found in sepolicy_neverallows output"
+          test -e "$NA"
+          if grep -qE "neverallow.*violation|ERROR" "$NA"; then
+            echo "::error::neverallow violations found in $NA"
             sed -n '1,200p' "$NA"
             exit 1
           fi
-          echo "neverallow check OK (no violations reported)"
-
-      - name: Fail if no neverallow artifact was produced
-        if: steps.locate.outputs.neverallow == ''
-        run: |
-          echo "::error::No sepolicy_neverallows artifact was produced by the build."
-          echo "::error::The neverallow check step cannot run; the build did not exercise that target."
-          exit 1
+          echo "neverallow check OK ($NA)"
 
       - name: Emit sepolicy CI summary
         if: always()
@@ -266,9 +366,10 @@ jobs:
           {
             echo "## Poplar SEPolicy CI"
             echo "- Commit: \`${{ github.sha }}\`"
-            echo "- Device vendor sepolicy dir: \`device/lenovo/poplar/sepolicy/vendor\`"
-            echo "- Tree sepolicy dirs included: \`system/sepolicy\`, \`device/lineage/sepolicy\`, \`vendor/lenovo/poplar/sepolicy\`"
             echo "- vendor_cil: \`${{ steps.locate.outputs.vendor_cil }}\`"
             echo "- recovery_cil: \`${{ steps.locate.outputs.recovery_cil }}\`"
+            echo "- precompiled: \`${{ steps.locate.outputs.precompiled }}\`"
+            echo "- vendor_conf: \`${{ steps.locate.outputs.vendor_conf }}\`"
+            echo "- recovery_conf: \`${{ steps.locate.outputs.recovery_conf }}\`"
             echo "- neverallow: \`${{ steps.locate.outputs.neverallow }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
