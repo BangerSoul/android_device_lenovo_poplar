@@ -234,10 +234,7 @@ jobs:
               "prebuilts/clang/kernel/linux-x86/clang-r416183b",
               "prebuilts/gcc/linux-x86/host/x86_64-w64-mingw32-4.8",
               "prebuilts/remoteexecution-client",
-              "prebuilts/bazel/common",
               "prebuilts/bazel/darwin-x86_64",
-              "prebuilts/bazel/linux-x86_64",
-              "prebuilts/cmdline-tools",
               "prebuilts/rust",
               "prebuilts/clang/host/linux-x86",
               "external/deqp",
@@ -319,7 +316,7 @@ jobs:
             if [ "$spath" = "prebuilts/rust" ]; then
               git -C "$spath" sparse-checkout set linux-x86/1.75.0 linux-x86/stable soong bootstrap tests
             elif [ "$spath" = "prebuilts/clang/host/linux-x86" ]; then
-              git -C "$spath" sparse-checkout set clang-r510928 clang-stable profiles soong mlgo-models kleaf docs
+              git -C "$spath" sparse-checkout set clang-r510928 clang-stable llvm-binutils-stable profiles soong mlgo-models kleaf docs
             fi
             git -C "$spath" fetch --depth=1 --filter=blob:none --no-tags origin "$srev"
             git -C "$spath" checkout -q FETCH_HEAD
