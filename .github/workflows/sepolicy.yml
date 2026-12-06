@@ -251,14 +251,10 @@ jobs:
             BUILD_JOBS=4
           fi
           m -j"$BUILD_JOBS" \
-            vendor_sepolicy.cil \
-            recovery_sepolicy.cil \
-            sepolicy_neverallows \
-            precompiled_sepolicy \
+            selinux_policy \
             sepolicy.recovery \
-            sepolicy_test \
-            vendor_file_contexts \
-            recovery_file_contexts \
+            plat_file_contexts.recovery \
+            vendor_file_contexts.recovery \
             checkpolicy
           build_rc=$?
           set -euo pipefail
