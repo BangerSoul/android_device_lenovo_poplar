@@ -252,12 +252,25 @@ jobs:
           fi
           m -j"$BUILD_JOBS" \
             selinux_policy \
-            sepolicy_neverallows \
             sepolicy.recovery \
             plat_file_contexts.recovery \
             vendor_file_contexts.recovery \
             checkpolicy
           build_rc=$?
+          if ((build_rc == 0)); then
+            if [[ -f build/release/build_config/ap2a.scl ]]; then
+              lunch lineage_poplar-ap2a-user
+            else
+              lunch lineage_poplar-user
+            fi
+            lunch_user_rc=$?
+            if ((lunch_user_rc != 0)); then
+              build_rc=$lunch_user_rc
+            else
+              m -j"$BUILD_JOBS" sepolicy_neverallows
+              build_rc=$?
+            fi
+          fi
           set -euo pipefail
           echo "m exit code: $build_rc"
           exit "$build_rc"
