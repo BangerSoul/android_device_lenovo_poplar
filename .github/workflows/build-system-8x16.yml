@@ -232,7 +232,6 @@ jobs:
               "prebuilts/abi-dumps/vndk",
               "prebuilts/android-emulator",
               "prebuilts/qemu-kernel",
-              "prebuilts/gradle-plugin",
               "prebuilts/clang/kernel/linux-x86/clang-r416183b",
               "prebuilts/gcc/linux-x86/host/x86_64-w64-mingw32-4.8",
               "prebuilts/remoteexecution-client",
