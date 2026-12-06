@@ -48,11 +48,12 @@ on:
         description: "Scratch swapfile size in GB (taken from the 95 GB root/scratch disk)"
         required: true
         type: choice
-        default: "6"
+        default: "12"
         options:
           - "4"
           - "6"
           - "8"
+          - "12"
       include_otatools:
         description: "Also build `otatools.zip` for downstream Packager/OTA assembly"
         required: false
@@ -369,12 +370,21 @@ jobs:
 
           bp_cmd = Path("build/blueprint/bootstrap/command.go")
           if bp_cmd.is_file():
+              mem_gb = 16
+              for line in Path("/proc/meminfo").read_text().splitlines():
+                  if line.startswith("MemTotal:"):
+                      mem_gb = int(line.split()[1]) // (1024 * 1024)
+                      break
               bp_src = bp_cmd.read_text()
               bp_needle = "\truntime.GOMAXPROCS(runtime.NumCPU())\n"
-              bp_guard = "\tif os.Getenv(\"GOMAXPROCS\") == \"\" {\n\t\truntime.GOMAXPROCS(runtime.NumCPU())\n\t}\n"
-              if 'os.Getenv("GOMAXPROCS")' not in bp_src and bp_needle in bp_src:
+              bp_guard = (
+                  "\truntime.GOMAXPROCS(2)\n"
+                  "\tdebug.SetGCPercent(25)\n"
+                  "\tdebug.SetMemoryLimit(9 << 30)\n"
+              )
+              if mem_gb < 24 and "debug.SetMemoryLimit" not in bp_src and bp_needle in bp_src:
                   bp_cmd.write_text(bp_src.replace(bp_needle, bp_guard, 1))
-                  print("Applied GOMAXPROCS guard in blueprint bootstrap/command.go")
+                  print(f"Applied low-RAM RunBlueprint cap (mem_gb={mem_gb}: GOMAXPROCS=2, GOGC=25, GOMEMLIMIT=9GiB)")
           PY
 
           if [ "$SQUASHFS_PREBUILTS" = "true" ]; then
