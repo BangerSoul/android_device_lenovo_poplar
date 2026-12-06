@@ -29,9 +29,9 @@ on:
         description: "Dexpreopt mode (`off` cuts host RAM/disk/time; `art-boot-img-only` preopts only bootclasspath; `default` keeps tree setting)"
         required: true
         type: choice
-        default: off
+        default: "off"
         options:
-          - off
+          - "off"
           - art-boot-img-only
           - default
       extra_prune:
@@ -418,7 +418,7 @@ jobs:
           export LC_ALL=C SKIP_ABI_CHECKS=true ALLOW_MISSING_DEPENDENCIES=true GOGC=50 GOMAXPROCS=2
 
           case "$DEXPREOPT_MODE" in
-            off)
+            off|false)
               export WITH_DEXPREOPT=false
               ;;
             art-boot-img-only)
