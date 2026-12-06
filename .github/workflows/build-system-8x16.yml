@@ -1,0 +1,599 @@
+name: Build Poplar System Partitions (8x16 Pruned)
+
+# ── Experimental 8x16 System-Partition Builder ────────────────────────────────
+# Complements `build-fixed-partitions.yml` on Namespace free-tier `8x16` runners
+# (`95 GB` root/scratch disk, `16 GB` RAM, `21 GB` `/cache`, `180-min` cap):
+#   1. Manual `workflow_dispatch` only.
+#   2. 2-batch `repo sync` (`prebuilts/*` -> purge `.repo/project-objects`, then
+#      remaining projects) + sparse shallow clone of `prebuilts/rust` & `clang`.
+#   3. Drops unpruned non-target bloat (`kernel/prebuilts/*`, `x86` WebView, etc.)
+#      with an optional `extra_prune` toggle for `ALLOW_MISSING_DEPENDENCIES=true`.
+#   4. Builds only `system`/`system_ext`/`product`/`odm_dlkm`/`vbmeta_system`
+#      (no `target-files-package`/`bacon` duplication on the compile disk), then
+#      uploads sparse images to a GitHub Pre-Release for a clean Packager step.
+# ──────────────────────────────────────────────────────────────────────────────
+
+on:
+  workflow_dispatch:
+    inputs:
+      lunch_variant:
+        description: "Lunch build variant"
+        required: true
+        type: choice
+        default: userdebug
+        options:
+          - userdebug
+          - user
+          - eng
+      dexpreopt_mode:
+        description: "Dexpreopt mode (`off` cuts host RAM/disk/time; `art-boot-img-only` preopts only bootclasspath; `default` keeps tree setting)"
+        required: true
+        type: choice
+        default: off
+        options:
+          - off
+          - art-boot-img-only
+          - default
+      extra_prune:
+        description: "Also prune `test/*`, `packages/apps/Car/*`, `ndk`, `asuite`, `ktlint`, `swiftshader`, `vixl` (relies on ALLOW_MISSING_DEPENDENCIES=true)"
+        required: false
+        type: boolean
+        default: false
+      squashfs_prebuilts:
+        description: "Pack `prebuilts/` into a read-only zstd SquashFS loop mount (only if container loop-mount succeeds)"
+        required: false
+        type: boolean
+        default: false
+      swap_size_gb:
+        description: "Scratch swapfile size in GB (taken from the 95 GB root/scratch disk)"
+        required: true
+        type: choice
+        default: "6"
+        options:
+          - "4"
+          - "6"
+          - "8"
+      include_otatools:
+        description: "Also build `otatools.zip` for downstream Packager/OTA assembly"
+        required: false
+        type: boolean
+        default: false
+      runner:
+        description: "Runner backend (`namespace-8x16` trial default, `github-free` fallback)"
+        required: true
+        type: choice
+        default: namespace-8x16
+        options:
+          - namespace-8x16
+          - github-free
+      publish_release:
+        description: "Upload built system images to a GitHub Pre-Release"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-system-8x16-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build_system:
+    name: Build System (${{ github.event.inputs.lunch_variant || 'userdebug' }} / ${{ github.event.inputs.dexpreopt_mode || 'off' }} / ${{ github.event.inputs.runner || 'namespace-8x16' }})
+    runs-on: ${{ (github.event.inputs.runner == 'github-free') && fromJSON('["ubuntu-22.04"]') || fromJSON('["nscloud-ubuntu-22.04-amd64-8x16-with-cache-with-features", "nscloud-cache-tag-poplar-lineage21", "namespace-features:container.privileged=true;container.mount-scratch=true"]') }}
+    timeout-minutes: 170
+
+    steps:
+      - name: Maximize disk space, install deps & setup scratch swap
+        env:
+          SWAP_SIZE_GB: ${{ github.event.inputs.swap_size_gb || '6' }}
+        run: |
+          sudo rm -rf \
+            /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/share/swift \
+            /usr/local/.ghcup /usr/local/share/boost /usr/local/share/powershell \
+            /usr/local/share/chromium /opt/az /opt/google/chrome /opt/microsoft \
+            /opt/pipx /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/Ruby \
+            /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/go /usr/local/julia* \
+            /usr/share/miniconda /usr/local/aws* /usr/local/google-cloud-sdk \
+            /usr/share/gradle* /usr/share/kotlinc /usr/share/maven* || true
+          sudo docker system prune -af || true
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
+            git git-lfs gnupg gperf imagemagick lib32ncurses-dev lib32readline-dev \
+            lib32z1-dev libelf-dev liblz4-tool libncurses5-dev libsdl1.2-dev \
+            libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool \
+            squashfs-tools xsltproc zip zlib1g-dev python3 python-is-python3 cpio
+          sudo apt-get clean
+          sudo rm -rf /var/lib/apt/lists/*
+          git lfs install
+          SWAP_TARGET="/ci-swapfile"
+          if [ -d /namespace/scratch ]; then
+            SWAP_TARGET="/namespace/scratch/swapfile"
+          fi
+          if [ ! -f "$SWAP_TARGET" ]; then
+            sudo fallocate -l "${SWAP_SIZE_GB}G" "$SWAP_TARGET" || \
+              sudo dd if=/dev/zero of="$SWAP_TARGET" bs=1M count="$((SWAP_SIZE_GB * 1024))" status=none
+            sudo chmod 600 "$SWAP_TARGET"
+            sudo mkswap "$SWAP_TARGET"
+          fi
+          sudo swapon "$SWAP_TARGET" || echo "WARN: swapon unavailable; continuing with physical RAM"
+          sudo sysctl -w vm.swappiness=20 || true
+          df -h / /namespace/scratch 2>/dev/null || df -h
+          free -h
+          nproc
+
+      - name: Install repo tool
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/.local/bin/repo"
+          chmod +x "$HOME/.local/bin/repo"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          git config --global user.name "CI Builder"
+          git config --global user.email "ci-builder@users.noreply.github.com"
+          git config --global color.ui false
+
+      - name: Checkout poplar device tree (self)
+        uses: actions/checkout@v4
+        with:
+          path: src_device
+          fetch-depth: 1
+
+      - name: Prepare ccache mountpoint
+        if: startsWith(runner.name, 'nsc-runner-')
+        run: mkdir -p "$HOME/.ccache"
+
+      - name: Mount Namespace cache volume
+        if: startsWith(runner.name, 'nsc-runner-')
+        uses: namespacelabs/nscloud-cache-action@v1
+        continue-on-error: true
+        with:
+          path: ~/.ccache
+
+      - name: Configure persistent ccache
+        if: startsWith(runner.name, 'nsc-runner-')
+        run: bash "$GITHUB_WORKSPACE/src_device/.github/scripts/setup-ns-ccache.sh"
+
+      - name: Sync & prune LineageOS 21.0 workspace (2-batch + sparse prebuilts)
+        env:
+          EXTRA_PRUNE: ${{ github.event.inputs.extra_prune || false }}
+          SQUASHFS_PREBUILTS: ${{ github.event.inputs.squashfs_prebuilts || false }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/work" && cd "$HOME/work"
+          MANIFEST_URL="https://github.com/LineageOS/android.git"
+          repo init --depth=1 \
+            -u "$MANIFEST_URL" -b lineage-21.0 \
+            --groups=default,-darwin,-cts,-notdefault --git-lfs
+          mkdir -p .repo/local_manifests
+
+          export MANIFEST_URL
+          python3 - <<'PY'
+          import os
+          import urllib.parse
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          manifest_url = os.environ["MANIFEST_URL"]
+          extra_prune = os.environ.get("EXTRA_PRUNE", "false").lower() == "true"
+
+          root = ET.Element("manifest")
+          seen = set()
+
+          def add_rm(path):
+              if path and path not in seen:
+                  seen.add(path)
+                  ET.SubElement(root, "remove-project", {"path": path, "optional": "true"})
+
+          def resolve_remote(fetch, proj_name):
+              if fetch == "..":
+                  # LineageOS manifest lives at https://github.com/LineageOS/android.git
+                  return "https://github.com/" + proj_name.lstrip("/")
+              if fetch.startswith(("http://", "https://", "ssh://", "git://")):
+                  return fetch.rstrip("/") + "/" + proj_name.lstrip("/")
+              return urllib.parse.urljoin(manifest_url.rsplit("/", 1)[0] + "/", fetch.rstrip("/") + "/" + proj_name.lstrip("/"))
+
+          manifests = [Path(".repo/manifests/default.xml"), Path(".repo/manifests/snippets/lineage.xml")]
+          remotes = {}
+          default_rev = "refs/heads/lineage-21.0"
+          projects = []
+
+          for mf in manifests:
+              if not mf.is_file():
+                  continue
+              tree = ET.parse(mf).getroot()
+              for r in tree.findall("remote"):
+                  rname = r.get("name")
+                  if rname:
+                      remotes[rname] = {
+                          "fetch": r.get("fetch", ".."),
+                          "revision": r.get("revision"),
+                      }
+              d = tree.find("default")
+              if d is not None and d.get("revision"):
+                  default_rev = d.get("revision")
+              for p in tree.findall("project"):
+                  projects.append(p)
+
+          sparse_targets = {
+              "prebuilts/rust",
+              "prebuilts/clang/host/linux-x86",
+          }
+          sparse_rows = []
+
+          exact_prunes = [
+              "cts",
+              "prebuilts/abi-dumps/ndk",
+              "prebuilts/abi-dumps/platform",
+              "prebuilts/abi-dumps/vndk",
+              "prebuilts/android-emulator",
+              "prebuilts/qemu-kernel",
+              "prebuilts/gradle-plugin",
+              "prebuilts/clang/kernel/linux-x86/clang-r416183b",
+              "prebuilts/gcc/linux-x86/host/x86_64-w64-mingw32-4.8",
+              "prebuilts/remoteexecution-client",
+              "prebuilts/bazel/common",
+              "prebuilts/bazel/darwin-x86_64",
+              "prebuilts/bazel/linux-x86_64",
+              "prebuilts/cmdline-tools",
+              "prebuilts/rust",
+              "prebuilts/clang/host/linux-x86",
+              "external/deqp",
+              "external/deqp-deps",
+              "external/chromium-webview/prebuilt/x86",
+              "external/chromium-webview/prebuilt/x86_64",
+              "device/google/atv",
+              "device/google_car",
+              "device/google/cuttlefish",
+              "device/google/cuttlefish_prebuilts",
+              "device/google/cuttlefish_vmm",
+              "device/generic/car",
+              "device/generic/goldfish",
+              "device/generic/goldfish-opengl",
+              "device/generic/mini-emulator-arm64",
+              "device/generic/mini-emulator-armv7-a-neon",
+              "device/generic/mini-emulator-x86",
+              "device/generic/mini-emulator-x86_64",
+              "device/generic/uml",
+              "device/generic/x86",
+              "device/generic/x86_64",
+              "device/generic/vulkan-cereal",
+              "packages/apps/TV",
+              "packages/apps/TvSettings",
+          ]
+          if extra_prune:
+              exact_prunes.extend([
+                  "prebuilts/ndk",
+                  "prebuilts/asuite",
+                  "prebuilts/ktlint",
+                  "external/swiftshader",
+                  "external/vixl",
+              ])
+          for p in exact_prunes:
+              add_rm(p)
+
+          for proj in projects:
+              path = proj.get("path") or proj.get("name") or ""
+              name = proj.get("name") or path
+              if path in sparse_targets:
+                  rinfo = remotes.get(proj.get("remote") or "github", {})
+                  rev = proj.get("revision") or rinfo.get("revision") or default_rev
+                  url = resolve_remote(rinfo.get("fetch", ".."), name)
+                  sparse_rows.append(f"{path}\t{url}\t{rev}")
+              if path.startswith(("device/qcom/", "hardware/qcom/", "hardware/qcom-caf/", "kernel/prebuilts/")) and path != "hardware/qcom-caf/common":
+                  add_rm(path)
+              if extra_prune and path.startswith(("test/", "packages/apps/Car/")):
+                  add_rm(path)
+
+          Path("/tmp/sparse_prebuilts.tsv").write_text("\n".join(sparse_rows) + ("\n" if sparse_rows else ""))
+          ET.indent(root, space="    ")
+          ET.ElementTree(root).write(".repo/local_manifests/prune-unused.xml", encoding="utf-8", xml_declaration=True)
+          print("Pre-sync remove-project entries:", len(seen))
+          print("Sparse prebuilt targets resolved:", len(sparse_rows))
+          PY
+
+          mapfile -t PREBUILT_PATHS < <(repo list -p | grep '^prebuilts/' || true)
+          mapfile -t OTHER_PATHS < <(repo list -p | grep -v '^prebuilts/' || true)
+          echo "Sync batches: prebuilts=${#PREBUILT_PATHS[@]} other=${#OTHER_PATHS[@]}"
+
+          if [ "${#PREBUILT_PATHS[@]}" -gt 0 ]; then
+            repo sync -c -j8 --no-tags --no-clone-bundle --force-sync --optimized-fetch "${PREBUILT_PATHS[@]}"
+          fi
+          rm -rf .repo/project-objects .repo/projects/prebuilts
+          echo "=== Disk after Batch 1 (prebuilts + purge) ==="
+          df -h / /namespace/scratch 2>/dev/null || df -h
+
+          # Sparse-checkout only active host toolchains (ClangDefaultVersion=clang-r510928, RustDefaultVersion=1.75.0)
+          while IFS=$'\t' read -r spath surl srev; do
+            [ -n "$spath" ] || continue
+            echo "Sparse cloning $spath @ $srev"
+            rm -rf "$spath"
+            mkdir -p "$spath"
+            git -C "$spath" init -q
+            git -C "$spath" remote add origin "$surl"
+            git -C "$spath" sparse-checkout init --cone
+            if [ "$spath" = "prebuilts/rust" ]; then
+              git -C "$spath" sparse-checkout set linux-x86/1.75.0 linux-x86/stable soong bootstrap tests
+            elif [ "$spath" = "prebuilts/clang/host/linux-x86" ]; then
+              git -C "$spath" sparse-checkout set clang-r510928 clang-stable profiles soong mlgo-models kleaf docs
+            fi
+            git -C "$spath" fetch --depth=1 --filter=blob:none --no-tags origin "$srev"
+            git -C "$spath" checkout -q FETCH_HEAD
+            rm -rf "$spath/.git"
+          done < /tmp/sparse_prebuilts.tsv
+
+          if [ "${#OTHER_PATHS[@]}" -gt 0 ]; then
+            repo sync -c -j8 --no-tags --no-clone-bundle --force-sync --optimized-fetch "${OTHER_PATHS[@]}"
+          fi
+
+          echo "=== Disk BEFORE final .repo cleanup ==="
+          df -h / /namespace/scratch 2>/dev/null || df -h
+
+          rm -rf \
+            .repo/project-objects \
+            .repo/projects \
+            .repo/repo \
+            .repo/manifests.git \
+            .repo/TRACE_FILE \
+            prebuilts/abi-dumps \
+            prebuilts/android-emulator \
+            prebuilts/qemu-kernel
+
+          # Guard build/soong/java/ravenwood.go for pruned manifests with ALLOW_MISSING_DEPENDENCIES=true
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("build/soong/java/ravenwood.go")
+          if path.is_file():
+              source = path.read_text()
+              needle = "\t\tlibModule := ctx.GetDirectDepWithTag(lib, ravenwoodLibContentTag)\n"
+              guard = (
+                  needle
+                  + "\t\tif libModule == nil {\n"
+                  + "\t\t\tif ctx.Config().AllowMissingDependencies() {\n"
+                  + "\t\t\t\tctx.AddMissingDependencies([]string{lib})\n"
+                  + "\t\t\t} else {\n"
+                  + '\t\t\t\tctx.PropertyErrorf("lib", "missing dependency %q", lib)\n'
+                  + "\t\t\t}\n"
+                  + "\t\t\tcontinue\n"
+                  + "\t\t}\n"
+              )
+              if "if libModule == nil" not in source and needle in source:
+                  path.write_text(source.replace(needle, guard, 1))
+                  print("Applied pruned-build Ravenwood guard")
+          PY
+
+          if [ "$SQUASHFS_PREBUILTS" = "true" ]; then
+            mkdir -p /tmp/sqfs_probe_src /tmp/sqfs_probe_mnt
+            echo "ok" > /tmp/sqfs_probe_src/test
+            mksquashfs /tmp/sqfs_probe_src /tmp/sqfs_probe.sqfs -quiet -noappend
+            if sudo mount -t squashfs -o loop,ro /tmp/sqfs_probe.sqfs /tmp/sqfs_probe_mnt; then
+              sudo umount /tmp/sqfs_probe_mnt
+              rm -rf /tmp/sqfs_probe_src /tmp/sqfs_probe_mnt /tmp/sqfs_probe.sqfs
+              SQFS_IMG="$HOME/prebuilts.sqfs"
+              echo "Compressing $HOME/work/prebuilts -> $SQFS_IMG (zstd)..."
+              mksquashfs "$HOME/work/prebuilts" "$SQFS_IMG" -comp zstd -Xcompression-level 3 -noappend -processors "$(nproc)"
+              rm -rf "$HOME/work/prebuilts"
+              mkdir -p "$HOME/work/prebuilts"
+              sudo mount -t squashfs -o loop,ro "$SQFS_IMG" "$HOME/work/prebuilts"
+              echo "Mounted read-only SquashFS prebuilts:"
+              ls -lh "$SQFS_IMG"
+            else
+              echo "WARN: SquashFS loop mount unsupported in container; leaving prebuilts uncompressed"
+              rm -rf /tmp/sqfs_probe_src /tmp/sqfs_probe_mnt /tmp/sqfs_probe.sqfs
+            fi
+          fi
+
+          echo "=== Disk AFTER post-sync prune ==="
+          df -h / /namespace/scratch 2>/dev/null || df -h
+
+      - name: Stage poplar device, vendor, kernel, and MediaTek trees
+        run: |
+          WORK="$HOME/work"
+          mkdir -p "$WORK/device/lenovo" "$WORK/vendor/lenovo" "$WORK/kernel/lenovo" \
+                   "$WORK/hardware" "$WORK/device/mediatek"
+          cp -a "$GITHUB_WORKSPACE/src_device" "$WORK/device/lenovo/poplar"
+          git clone --depth=1 -b lineage-21.0 \
+            https://github.com/BangerSoul/proprietary_vendor_lenovo_poplar.git \
+            "$WORK/vendor/lenovo/poplar"
+          git clone --depth=1 -b lineage-21.0 \
+            https://github.com/BangerSoul/android_kernel_lenovo_poplar.git \
+            "$WORK/kernel/lenovo/poplar"
+          git clone --depth=1 -b lineage-21 \
+            https://github.com/LineageOS/android_hardware_mediatek.git \
+            "$WORK/hardware/mediatek"
+          git clone --depth=1 -b lineage-21 \
+            https://github.com/LineageOS/android_device_mediatek_sepolicy_vndr.git \
+            "$WORK/device/mediatek/sepolicy_vndr"
+
+      - name: Build LineageOS 21.0 system partitions
+        env:
+          LUNCH_VARIANT: ${{ github.event.inputs.lunch_variant || 'userdebug' }}
+          DEXPREOPT_MODE: ${{ github.event.inputs.dexpreopt_mode || 'off' }}
+          INCLUDE_OTATOOLS: ${{ github.event.inputs.include_otatools || false }}
+        run: |
+          cd "$HOME/work"
+          export LC_ALL=C SKIP_ABI_CHECKS=true ALLOW_MISSING_DEPENDENCIES=true GOGC=50 GOMAXPROCS=2
+
+          case "$DEXPREOPT_MODE" in
+            off)
+              export WITH_DEXPREOPT=false
+              ;;
+            art-boot-img-only)
+              export WITH_DEXPREOPT=true
+              export WITH_DEXPREOPT_ART_BOOT_IMG_ONLY=true
+              export WITH_DEXPREOPT_DEBUG_INFO=false
+              ;;
+            default)
+              ;;
+          esac
+
+          BUILD_TARGETS="systemimage systemextimage productimage odm_dlkmimage vbmetasystemimage avbtool"
+          if [ "$INCLUDE_OTATOOLS" = "true" ]; then
+            BUILD_TARGETS="$BUILD_TARGETS otatools-package"
+          fi
+
+          set +e +u
+          set +o pipefail
+          source build/envsetup.sh
+          if [[ -f build/release/build_config/ap2a.scl ]]; then
+            lunch "lineage_poplar-ap2a-${LUNCH_VARIANT}"
+          else
+            lunch "lineage_poplar-${LUNCH_VARIANT}"
+          fi
+          lunch_rc=$?
+          ((lunch_rc == 0)) || exit "$lunch_rc"
+
+          (
+            while true; do
+              sleep 180
+              echo "[ci-mon $(date -u +%H:%M:%SZ)] disk=$(df -h / | awk 'NR==2 { printf "%s/%s (%s)", $4, $2, $5 }') mem=$(free -m | awk '/Mem:/{printf "%s/%sM", $3, $2}') swap=$(free -m | awk '/Swap:/{printf "%s/%sM", $3, $2}')"
+            done
+          ) &
+          MON_PID=$!
+          trap 'kill "$MON_PID" 2>/dev/null || true' EXIT
+
+          renice -n 10 -p $$ >/dev/null 2>&1 || true
+          ionice -c 2 -n 7 -p $$ >/dev/null 2>&1 || true
+          MEM_GB=$(awk '/MemTotal:/ {printf "%d", $2/1024/1024}' /proc/meminfo 2>/dev/null || echo 16)
+          if [ "$MEM_GB" -ge 28 ]; then
+            BUILD_JOBS="$(nproc)"
+          elif [ "$(nproc)" -ge 8 ]; then
+            # 3 parallel jobs keeps concurrent clang/lld/r8 memory peaks under 16 GB RAM + 6 GB swap.
+            BUILD_JOBS=3
+          else
+            BUILD_JOBS=2
+          fi
+
+          # shellcheck disable=SC2086
+          m -j"$BUILD_JOBS" $BUILD_TARGETS
+          build_rc=$?
+
+          kill "$MON_PID" 2>/dev/null || true
+          wait "$MON_PID" 2>/dev/null || true
+          trap - EXIT
+          set -euo pipefail
+
+          df -h / /cache /namespace/scratch 2>/dev/null || df -h
+          free -h
+          if [ "${USE_CCACHE:-0}" = "1" ] && [ -n "${CCACHE_EXEC:-}" ]; then
+            "$CCACHE_EXEC" -s || true
+          fi
+          exit "$build_rc"
+
+      - name: Verify outputs, split oversized assets & stage release payload
+        env:
+          INCLUDE_OTATOOLS: ${{ github.event.inputs.include_otatools || false }}
+          LUNCH_VARIANT: ${{ github.event.inputs.lunch_variant || 'userdebug' }}
+          DEXPREOPT_MODE: ${{ github.event.inputs.dexpreopt_mode || 'off' }}
+        run: |
+          set -euo pipefail
+          cd "$HOME/work"
+          OUT_DIR="out/target/product/poplar"
+          REL_DIR="$GITHUB_WORKSPACE/release-assets"
+          mkdir -p "$REL_DIR"
+
+          REQUIRED_IMGS=(system.img system_ext.img product.img odm_dlkm.img vbmeta_system.img)
+          for img in "${REQUIRED_IMGS[@]}"; do
+            test -s "$OUT_DIR/$img"
+          done
+
+          AVBTOOL="out/host/linux-x86/bin/avbtool"
+          if [ -x "$AVBTOOL" ]; then
+            "$AVBTOOL" info_image --image "$OUT_DIR/vbmeta_system.img" | tee "$REL_DIR/vbmeta-system-info.txt"
+            "$AVBTOOL" info_image --image "$OUT_DIR/system.img" | tee "$REL_DIR/system-avb.txt" || true
+          fi
+          [ -f "$OUT_DIR/fastboot-info.txt" ] && cp "$OUT_DIR/fastboot-info.txt" "$REL_DIR/"
+
+          # GitHub Releases cap single assets at 2 GiB; split any image >1950 MiB transparently.
+          MAX_BYTES=$((1950 * 1024 * 1024))
+          for img in "${REQUIRED_IMGS[@]}"; do
+            src="$OUT_DIR/$img"
+            sz=$(stat -c %s "$src")
+            if [ "$sz" -gt "$MAX_BYTES" ]; then
+              echo "Splitting oversized $img ($sz bytes) into 1950 MiB parts..."
+              split -b "$MAX_BYTES" "$src" "$REL_DIR/${img}.part-"
+              echo "cat ${img}.part-* > ${img}" >> "$REL_DIR/SPLIT_REASSEMBLE.txt"
+            else
+              cp "$src" "$REL_DIR/"
+            fi
+          done
+
+          if [ "$INCLUDE_OTATOOLS" = "true" ] && [ -f "$OUT_DIR/otatools.zip" ]; then
+            cp "$OUT_DIR/otatools.zip" "$REL_DIR/"
+          fi
+
+          printf '%s\n' \
+            "lunch_variant=${LUNCH_VARIANT}" \
+            "dexpreopt_mode=${DEXPREOPT_MODE}" \
+            "extra_prune=${{ github.event.inputs.extra_prune || false }}" \
+            "squashfs_prebuilts=${{ github.event.inputs.squashfs_prebuilts || false }}" \
+            "commit=${{ github.sha }}" \
+            "run_id=${{ github.run_id }}" \
+            > "$REL_DIR/BUILD_INFO.txt"
+
+          (cd "$REL_DIR" && sha256sum * > /tmp/SHA256SUMS.txt && mv /tmp/SHA256SUMS.txt SHA256SUMS.txt)
+          ls -lh "$REL_DIR"
+          {
+            echo "## LineageOS 21.0 System Partitions Summary"
+            echo "- Variant: \`${LUNCH_VARIANT}\` | Dexpreopt: \`${DEXPREOPT_MODE}\` | Extra prune: \`${{ github.event.inputs.extra_prune || false }}\`"
+            echo '```'
+            cat "$REL_DIR/SHA256SUMS.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish GitHub Pre-Release
+        if: inputs.publish_release != false
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REL_TAG: ci-system-${{ github.run_id }}
+          REL_DIR: ${{ github.workspace }}/release-assets
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, urllib.request
+          from pathlib import Path
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          token = os.environ["GH_TOKEN"]
+          sha = os.environ["GITHUB_SHA"]
+          run_id = os.environ["GITHUB_RUN_ID"]
+          tag = f"{os.environ['REL_TAG']}-{sha[:7]}"
+          rel_dir = Path(os.environ["REL_DIR"])
+
+          payload = json.dumps({
+              "tag_name": tag,
+              "target_commitish": sha,
+              "name": f"LineageOS 21.0 System CI ({tag})",
+              "body": f"Automated 8x16 Namespace system partition build for `{sha[:7]}` (run {run_id}).",
+              "draft": False,
+              "prerelease": True,
+          }).encode()
+          req = urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/releases",
+              data=payload,
+              method="POST",
+              headers={
+                  "Authorization": f"Bearer {token}",
+                  "Accept": "application/vnd.github+json",
+                  "Content-Type": "application/json",
+              },
+          )
+          with urllib.request.urlopen(req, timeout=30) as r:
+              rel = json.loads(r.read().decode())
+          upload_base = rel["upload_url"].split("{")[0]
+          print("Created release:", rel["html_url"])
+
+          for p in sorted(rel_dir.iterdir()):
+              if not p.is_file():
+                  continue
+              print(f"Uploading {p.name} ({p.stat().st_size} bytes)...")
+              subprocess.run([
+                  "curl", "-fsSL", "-X", "POST",
+                  "-H", f"Authorization: Bearer {token}",
+                  "-H", "Content-Type: application/octet-stream",
+                  "--data-binary", f"@{p}",
+                  f"{upload_base}?name={p.name}",
+              ], check=True)
+          PY
