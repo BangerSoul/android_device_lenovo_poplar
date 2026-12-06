@@ -219,6 +219,7 @@ jobs:
                   projects.append(p)
 
           sparse_targets = {
+              "cts",
               "prebuilts/rust",
               "prebuilts/clang/host/linux-x86",
           }
@@ -318,7 +319,9 @@ jobs:
             git -C "$spath" init -q
             git -C "$spath" remote add origin "$surl"
             git -C "$spath" sparse-checkout init --cone
-            if [ "$spath" = "prebuilts/rust" ]; then
+            if [ "$spath" = "cts" ]; then
+              git -C "$spath" sparse-checkout set libs/json libs/vogar-expect
+            elif [ "$spath" = "prebuilts/rust" ]; then
               git -C "$spath" sparse-checkout set linux-x86/1.75.0 linux-x86/stable soong bootstrap tests
             elif [ "$spath" = "prebuilts/clang/host/linux-x86" ]; then
               git -C "$spath" sparse-checkout set clang-r510928 clang-stable llvm-binutils-stable profiles soong mlgo-models kleaf docs
