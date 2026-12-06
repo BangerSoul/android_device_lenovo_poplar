@@ -279,7 +279,11 @@ jobs:
                   rev = proj.get("revision") or rinfo.get("revision") or default_rev
                   url = resolve_remote(rinfo.get("fetch", ".."), name)
                   sparse_rows.append(f"{path}\t{url}\t{rev}")
-              if path.startswith(("device/qcom/", "hardware/qcom/", "hardware/qcom-caf/", "kernel/prebuilts/")) and path != "hardware/qcom-caf/common":
+              if (
+                  path.startswith(("device/qcom/", "hardware/qcom/", "hardware/qcom-caf/", "kernel/prebuilts/"))
+                  and path != "hardware/qcom-caf/common"
+                  and not path.startswith("kernel/prebuilts/6.1/")
+              ):
                   add_rm(path)
               if extra_prune and path.startswith(("test/", "packages/apps/Car/")):
                   add_rm(path)
