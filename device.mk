@@ -27,6 +27,10 @@ PRODUCT_VIRTUAL_AB_COW_VERSION := 2
 # Inherit proprietary vendor blobs & makefiles
 $(call inherit-product, vendor/lenovo/poplar/poplar-vendor.mk)
 
+# Vendor Linker Config Fragments (expose liboemcrypto.so to Widevine vendor APEX)
+PRODUCT_VENDOR_LINKER_CONFIG_FRAGMENTS += \
+    $(LOCAL_PATH)/configs/linker.config.json
+
 # Audio & Media Configuration
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/audio/audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_configuration.xml \

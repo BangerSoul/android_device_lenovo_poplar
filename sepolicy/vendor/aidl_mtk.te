@@ -63,11 +63,12 @@ allow {
     mediacodec
     mediaserver
     hal_graphics_composer_default
+    mtk_hal_camera
     mtk_hal_mms
     mtk_hal_c2
 } mtk_hal_pq_service:service_manager find;
-binder_call({ surfaceflinger system_server cameraserver mediacodec mediaserver hal_graphics_composer_default mtk_hal_mms mtk_hal_c2 }, mtk_hal_pq)
-binder_call(mtk_hal_pq, { surfaceflinger hal_graphics_composer_default mtk_hal_mmagent mtk_hal_mms })
+binder_call({ surfaceflinger system_server cameraserver mediacodec mediaserver hal_graphics_composer_default mtk_hal_camera mtk_hal_mms mtk_hal_c2 }, mtk_hal_pq)
+binder_call(mtk_hal_pq, { surfaceflinger hal_graphics_composer_default mtk_hal_camera mtk_hal_mmagent mtk_hal_mms })
 
 binder_use(mtk_hal_mmagent)
 add_service(mtk_hal_mmagent, mtk_hal_mmagent_service)
