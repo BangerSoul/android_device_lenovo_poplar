@@ -252,6 +252,7 @@ jobs:
           fi
           m -j"$BUILD_JOBS" \
             selinux_policy \
+            sepolicy_neverallows \
             sepolicy.recovery \
             plat_file_contexts.recovery \
             vendor_file_contexts.recovery \
@@ -271,10 +272,11 @@ jobs:
           test -s "$VENDOR_CIL" || VENDOR_CIL="$(find out -type f -name vendor_sepolicy.cil | head -n1 || true)"
 
           RECOVERY_CIL="$(find out -type f -name recovery_sepolicy.cil | head -n1 || true)"
-          PRECOMPILED="$(find out -path '*/vendor/etc/selinux/precompiled_sepolicy' -o -name precompiled_sepolicy | head -n1 || true)"
+          PRECOMPILED="out/target/product/poplar/vendor/etc/selinux/precompiled_sepolicy"
+          test -s "$PRECOMPILED" || PRECOMPILED="$(find out -type f -name precompiled_sepolicy | head -n1 || true)"
           VENDOR_CONF="$(find out/soong/.intermediates -type f -name vendor_sepolicy.conf | head -n1 || true)"
           RECOVERY_CONF="$(find out/soong/.intermediates -type f -name recovery_sepolicy.conf | head -n1 || true)"
-          NA="$(find out -type f -name sepolicy_neverallows | head -n1 || true)"
+          NA="$(find out/soong/.intermediates/system/sepolicy/sepolicy_neverallows -type f -name timestamp 2>/dev/null | head -n1 || true)"
 
           echo "vendor_cil=$VENDOR_CIL" >> "$GITHUB_OUTPUT"
           echo "recovery_cil=$RECOVERY_CIL" >> "$GITHUB_OUTPUT"
@@ -293,7 +295,7 @@ jobs:
           test -s "$VENDOR_CIL"
           test -s "$RECOVERY_CIL"
           test -s "$PRECOMPILED"
-          test -s "$NA"
+          test -e "$NA"
 
       - name: Run checkpolicy on vendor and recovery policy confs
         run: |
