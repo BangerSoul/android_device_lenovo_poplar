@@ -192,7 +192,7 @@ allow vendor_init wmtWifi_device:chr_file w_file_perms;
 
 # PQ AIDL / HWC3 / Gralloc memfd shared-memory & backlight sysfs access
 typeattribute hal_graphics_allocator_default_tmpfs mlstrustedobject;
-allow hal_graphics_allocator_client hal_graphics_allocator_default_tmpfs:file { getattr map read write };
+allow { hal_graphics_allocator_client -isolated_app_all } hal_graphics_allocator_default_tmpfs:file { getattr map read write };
 allow {
     mediaserver
     hal_cas
