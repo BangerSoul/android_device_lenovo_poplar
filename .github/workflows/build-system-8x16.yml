@@ -366,6 +366,15 @@ jobs:
               if "if libModule == nil" not in source and needle in source:
                   path.write_text(source.replace(needle, guard, 1))
                   print("Applied pruned-build Ravenwood guard")
+
+          bp_cmd = Path("build/blueprint/bootstrap/command.go")
+          if bp_cmd.is_file():
+              bp_src = bp_cmd.read_text()
+              bp_needle = "\truntime.GOMAXPROCS(runtime.NumCPU())\n"
+              bp_guard = "\tif os.Getenv(\"GOMAXPROCS\") == \"\" {\n\t\truntime.GOMAXPROCS(runtime.NumCPU())\n\t}\n"
+              if 'os.Getenv("GOMAXPROCS")' not in bp_src and bp_needle in bp_src:
+                  bp_cmd.write_text(bp_src.replace(bp_needle, bp_guard, 1))
+                  print("Applied GOMAXPROCS guard in blueprint bootstrap/command.go")
           PY
 
           if [ "$SQUASHFS_PREBUILTS" = "true" ]; then
@@ -416,9 +425,14 @@ jobs:
           LUNCH_VARIANT: ${{ github.event.inputs.lunch_variant || 'userdebug' }}
           DEXPREOPT_MODE: ${{ github.event.inputs.dexpreopt_mode || 'off' }}
           INCLUDE_OTATOOLS: ${{ github.event.inputs.include_otatools || false }}
+          GOGC: "35"
+          GOMEMLIMIT: "10GiB"
+          GOMAXPROCS: "2"
+          SOONG_UNBUFFERED_OUTPUT: "1"
         run: |
           cd "$HOME/work"
-          export LC_ALL=C SKIP_ABI_CHECKS=true ALLOW_MISSING_DEPENDENCIES=true GOGC=50 GOMAXPROCS=2
+          export LC_ALL=C SKIP_ABI_CHECKS=true ALLOW_MISSING_DEPENDENCIES=true \
+            GOGC=35 GOMEMLIMIT=10GiB GOMAXPROCS=2 SOONG_UNBUFFERED_OUTPUT=1
 
           case "$DEXPREOPT_MODE" in
             off|false)
@@ -483,6 +497,22 @@ jobs:
           free -h
           if [ "${USE_CCACHE:-0}" = "1" ] && [ -n "${CCACHE_EXEC:-}" ]; then
             "$CCACHE_EXEC" -s || true
+          fi
+          if [ "$build_rc" -ne 0 ]; then
+            echo "=== Failure diagnostics (build_rc=$build_rc) ==="
+            for f in /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.peak /sys/fs/cgroup/memory.swap.max /sys/fs/cgroup/memory.swap.current /sys/fs/cgroup/memory.events; do
+              [ -r "$f" ] && echo "--- $f ---" && cat "$f" || true
+            done
+            echo "--- out/*build_error ---"
+            cat out/*build_error* 2>/dev/null || true
+            echo "--- out/soong/bootstrap.ninja env ---"
+            grep -n -C 2 "env =" out/soong/bootstrap.ninja 2>/dev/null | head -n 20 || true
+            echo "--- out/soong.log (tail 100) ---"
+            tail -n 100 out/soong.log 2>/dev/null || true
+            echo "--- out/verbose.log.gz (tail 100) ---"
+            zcat -f out/verbose.log.gz 2>/dev/null | tail -n 100 || true
+            echo "--- dmesg (tail 40) ---"
+            sudo dmesg -T 2>/dev/null | tail -n 40 || dmesg 2>/dev/null | tail -n 40 || true
           fi
           exit "$build_rc"
 
