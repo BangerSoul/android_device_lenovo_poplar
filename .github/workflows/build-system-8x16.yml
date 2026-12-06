@@ -226,6 +226,7 @@ jobs:
 
           exact_prunes = [
               "cts",
+              "test/cts-root",
               "prebuilts/abi-dumps/ndk",
               "prebuilts/abi-dumps/platform",
               "prebuilts/abi-dumps/vndk",
