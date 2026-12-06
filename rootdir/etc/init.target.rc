@@ -14,13 +14,21 @@ on post-fs
 
 on post-fs-data
     # Awinic AW883xx Dual Stereo Speaker Smart PA calibration & DSP
+    chown audioserver audio /dev/aw_smartpa
+    chmod 0660 /dev/aw_smartpa
+    chown audioserver audio /sys/bus/i2c/drivers/aw883xx_smartpa/3-0034/cali_re
+    chown audioserver audio /sys/bus/i2c/drivers/aw883xx_smartpa/3-0034/cali_f0
     chmod 0664 /sys/bus/i2c/drivers/aw883xx_smartpa/3-0034/cali_re
     chmod 0664 /sys/bus/i2c/drivers/aw883xx_smartpa/3-0034/cali_f0
+    chown audioserver audio /sys/bus/i2c/drivers/aw883xx_smartpa/3-0035/cali_re
+    chown audioserver audio /sys/bus/i2c/drivers/aw883xx_smartpa/3-0035/cali_f0
+    chmod 0664 /sys/bus/i2c/drivers/aw883xx_smartpa/3-0035/cali_re
+    chmod 0664 /sys/bus/i2c/drivers/aw883xx_smartpa/3-0035/cali_f0
     chown audioserver audio /sys/bus/platform/devices/mt6660-param.0/prop_params
 
-    mkdir /mnt/vendor/persist/factory 0775 system system
-    mkdir /mnt/vendor/persist/factory/audio 0775 system system
-    chown system system /mnt/vendor/persist/factory/audio/aw_cali.bin
+    mkdir /mnt/vendor/persist/factory 0775 system audio
+    mkdir /mnt/vendor/persist/factory/audio 0775 audioserver audio
+    chown audioserver audio /mnt/vendor/persist/factory/audio/aw_cali.bin
     chmod 0664 /mnt/vendor/persist/factory/audio/aw_cali.bin
 
     # Camera ISP 4.0T dump & calibration directories

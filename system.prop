@@ -26,8 +26,8 @@ debug.sf.treat_170m_as_sRGB=1
 debug.sf.predict_hwc_composition_strategy=0
 debug.sf.enable_transaction_tracing=false
 
-# Audio (Dual Stereo Speaker Smart PA + Aurisys Extension)
-ro.audio.ihaladaptervendorextension_enabled=true
+# Audio (Dual Stereo Speaker Smart PA; MTK parameter_parser service is not shipped on system_ext)
+ro.audio.ihaladaptervendorextension_enabled=false
 ro.audio.usb.period_us=16000
 ro.audio.flinger_standbytime_ms=1000
 ro.camera.sound.forced=0

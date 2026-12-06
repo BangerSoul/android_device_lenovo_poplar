@@ -12,6 +12,7 @@
 /dev/wmtWifi                            u:object_r:wmtWifi_device:s0
 /dev/stpwmt                             u:object_r:stpwmt_device:s0
 /dev/stpbt                              u:object_r:stpbt_device:s0
+/dev/aw_smartpa                         u:object_r:smartpa_device:s0
 /mnt/vendor/persist/factory/audio(/.*)? u:object_r:mnt_vendor_file:s0
 
 # Lenovo OEM customization partition and mountpoint

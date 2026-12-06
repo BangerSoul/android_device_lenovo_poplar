@@ -6,3 +6,28 @@ genfscon sysfs /devices/platform/11004000.i2c/i2c-7/7-006a/power_supply         
 genfscon sysfs /android_lcd/lcd_name                                                    u:object_r:sysfs_lcd_name:s0
 genfscon proc /powerhal_cpu_ctrl                                                        u:object_r:proc_powerhal_cpu_ctrl:s0
 genfscon proc /touch_boost                                                              u:object_r:proc_touch_boost:s0
+
+# Awinic AW883xx Smart PA sysfs calibration nodes (reuse sepolicy_vndr sysfs_rt_calib)
+genfscon sysfs /devices/platform/1100f000.i2c/i2c-3/3-0034/cali_re                      u:object_r:sysfs_rt_calib:s0
+genfscon sysfs /devices/platform/1100f000.i2c/i2c-3/3-0034/cali_f0                      u:object_r:sysfs_rt_calib:s0
+genfscon sysfs /devices/platform/1100f000.i2c/i2c-3/3-0035/cali_re                      u:object_r:sysfs_rt_calib:s0
+genfscon sysfs /devices/platform/1100f000.i2c/i2c-3/3-0035/cali_f0                      u:object_r:sysfs_rt_calib:s0
+
+# Kernel wakeup sources on poplar (fixes system_suspend sysfs / sysfs_batteryinfo / sysfs_rtc denials)
+genfscon sysfs /devices/platform/1000d000.pwrap/1000d000.pwrap:mt6358-pmic/mt635x-auxadc/wakeup/wakeup                 u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/1000d000.pwrap/1000d000.pwrap:mt6358-pmic/mt6358-rtc/wakeup/wakeup                    u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/1000d000.pwrap/1000d000.pwrap:mt6358-pmic/mt6358-rtc/rtc/rtc0/alarmtimer.0.auto/wakeup u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/1000d000.pwrap/1000d000.pwrap:mt6358-pmic/mt6358-gauge/power_supply/mtk-gauge/wakeup  u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/10238000.gce/wakeup/wakeup                                                            u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/11004000.i2c/i2c-7/7-006a/power_supply/sc-charger/wakeup                              u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/11004000.i2c/i2c-7/7-006a/wakeup/wakeup                                               u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/1100d000.i2c/i2c-6/6-004e/tcpc/type_c_port0/wakeup                                    u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/1100d000.i2c/i2c-6/6-004e/wakeup/wakeup                                               u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/11012000.spi2/spi_master/spi2/spi2.1/wakeup/wakeup                                    u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/11016000.i2c/i2c-5/5-0055/power_supply/mm8013c10-0/wakeup                             u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/15020000.imgsys_config/wakeup/wakeup                                                  u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/18002000.consys/wakeup/wakeup                                                         u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/battery-manager/power_supply/battery/wakeup                                           u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/charger/power_supply/ac/wakeup                                                        u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/charger/power_supply/usb/wakeup                                                       u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/mhall/wakeup/wakeup                                                                   u:object_r:sysfs_wakeup:s0

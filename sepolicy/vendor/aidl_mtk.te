@@ -239,6 +239,23 @@ allow mtkpower_applist proc_perfmgr:dir r_dir_perms;
 allow mtkpower_applist proc_perfmgr:file rw_file_perms;
 allowxperm mtkpower_applist proc_perfmgr:file ioctl { 0x6711 };
 
+# Camera HAL sensor provider & framework callbacks
+allow mtk_hal_camera fwk_sensor_service:service_manager find;
+allow mtk_hal_camera fwk_sensor_hwservice:hwservice_manager find;
+allow mtk_hal_camera system_server:unix_stream_socket { read write };
+binder_call(mtk_hal_camera, system_server)
+binder_call(system_server, mtk_hal_camera)
+
+# Audio HAL Smart PA calibration (/mnt/vendor/persist/factory/audio/aw_cali.bin) & battery capacity
+allow hal_audio_default sysfs_batteryinfo:dir search;
+allow hal_audio_default sysfs_batteryinfo:file r_file_perms;
+allow hal_audio_default persist_data_file:dir rw_dir_perms;
+allow hal_audio_default persist_data_file:file create_file_perms;
+allow hal_audio_default mnt_vendor_file:file rw_file_perms;
+
+# GNSS daemon bootconfig lookup
+allow mnld proc_bootconfig:file r_file_perms;
+
 # AEE debug daemon boot info (userdebug/eng only)
 userdebug_or_eng(`
     allow aee_aedv sysfs_boot_info:file r_file_perms;
