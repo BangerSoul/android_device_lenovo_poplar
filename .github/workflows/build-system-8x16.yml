@@ -43,12 +43,12 @@ on:
         description: "Pack `prebuilts/` into a read-only zstd SquashFS loop mount (only if container loop-mount succeeds)"
         required: false
         type: boolean
-        default: false
+        default: true
       swap_size_gb:
         description: "Scratch swapfile size in GB (taken from the 95 GB root/scratch disk)"
         required: true
         type: choice
-        default: "12"
+        default: "8"
         options:
           - "4"
           - "6"
@@ -89,7 +89,7 @@ jobs:
     steps:
       - name: Maximize disk space, install deps & setup scratch swap
         env:
-          SWAP_SIZE_GB: ${{ github.event.inputs.swap_size_gb || '6' }}
+          SWAP_SIZE_GB: ${{ inputs.swap_size_gb || '8' }}
         run: |
           sudo rm -rf \
             /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/share/swift \
@@ -160,7 +160,7 @@ jobs:
       - name: Sync & prune LineageOS 21.0 workspace (2-batch + sparse prebuilts)
         env:
           EXTRA_PRUNE: ${{ github.event.inputs.extra_prune || false }}
-          SQUASHFS_PREBUILTS: ${{ github.event.inputs.squashfs_prebuilts || false }}
+          SQUASHFS_PREBUILTS: ${{ inputs.squashfs_prebuilts }}
         run: |
           set -euo pipefail
           mkdir -p "$HOME/work" && cd "$HOME/work"
@@ -241,8 +241,10 @@ jobs:
               "prebuilts/clang/host/linux-x86",
               "external/deqp",
               "external/deqp-deps",
+              "external/swiftshader",
               "external/chromium-webview/prebuilt/x86",
               "external/chromium-webview/prebuilt/x86_64",
+              "developers",
               "device/google/atv",
               "device/google_car",
               "device/google/cuttlefish",
@@ -267,8 +269,6 @@ jobs:
                   "prebuilts/ndk",
                   "prebuilts/asuite",
                   "prebuilts/ktlint",
-                  "external/swiftshader",
-                  "external/vixl",
               ])
           for p in exact_prunes:
               add_rm(p)
@@ -396,23 +396,43 @@ jobs:
           PY
 
           if [ "$SQUASHFS_PREBUILTS" = "true" ]; then
-            mkdir -p /tmp/sqfs_probe_src /tmp/sqfs_probe_mnt
-            echo "ok" > /tmp/sqfs_probe_src/test
-            mksquashfs /tmp/sqfs_probe_src /tmp/sqfs_probe.sqfs -quiet -noappend
-            if sudo mount -t squashfs -o loop,ro /tmp/sqfs_probe.sqfs /tmp/sqfs_probe_mnt; then
-              sudo umount /tmp/sqfs_probe_mnt
-              rm -rf /tmp/sqfs_probe_src /tmp/sqfs_probe_mnt /tmp/sqfs_probe.sqfs
+            PROBE_SRC="$HOME/work/.sqfs_probe_src"
+            PROBE_MNT="$HOME/work/.sqfs_probe_mnt"
+            PROBE_IMG="/tmp/sqfs_probe.sqfs"
+            mkdir -p "$PROBE_SRC" "$PROBE_MNT"
+            echo "ok" > "$PROBE_SRC/test"
+            mksquashfs "$PROBE_SRC" "$PROBE_IMG" -quiet -noappend -no-progress
+            SQFS_OK=0
+            if sudo mount -t squashfs -o loop,ro "$PROBE_IMG" "$PROBE_MNT"; then
+              SQFS_OK=1
+              NSJAIL_BIN="$HOME/work/prebuilts/build-tools/linux-x86/bin/nsjail"
+              if [ -x "$NSJAIL_BIN" ] && \
+                 "$NSJAIL_BIN" -H android-build -e -u "$(id -u)" -g "$(id -g)" \
+                   -R / -R /sys --disable_clone_newcgroup -q -- /bin/true 2>/dev/null; then
+                if "$NSJAIL_BIN" -H android-build -e -u "$(id -u)" -g "$(id -g)" \
+                     -R / -R /sys --disable_clone_newcgroup -q \
+                     -- /bin/cat "$PROBE_MNT/test" 2>/dev/null | grep -qx ok; then
+                  echo "Verified: nsjail sees SquashFS submount under $HOME/work"
+                else
+                  echo "WARN: nsjail cannot traverse SquashFS submount; leaving prebuilts uncompressed"
+                  SQFS_OK=0
+                fi
+              fi
+              sudo umount "$PROBE_MNT"
+            else
+              echo "WARN: SquashFS loop mount unsupported in container; leaving prebuilts uncompressed"
+            fi
+            rm -rf "$PROBE_SRC" "$PROBE_MNT" "$PROBE_IMG"
+            if [ "$SQFS_OK" = "1" ]; then
               SQFS_IMG="$HOME/prebuilts.sqfs"
               echo "Compressing $HOME/work/prebuilts -> $SQFS_IMG (zstd)..."
-              mksquashfs "$HOME/work/prebuilts" "$SQFS_IMG" -comp zstd -Xcompression-level 3 -noappend -processors "$(nproc)"
+              mksquashfs "$HOME/work/prebuilts" "$SQFS_IMG" -comp zstd -Xcompression-level 3 -noappend -no-progress -processors "$(nproc)"
               rm -rf "$HOME/work/prebuilts"
               mkdir -p "$HOME/work/prebuilts"
               sudo mount -t squashfs -o loop,ro "$SQFS_IMG" "$HOME/work/prebuilts"
+              test -r "$HOME/work/prebuilts/clang/host/linux-x86/clang-r510928/bin/clang"
               echo "Mounted read-only SquashFS prebuilts:"
               ls -lh "$SQFS_IMG"
-            else
-              echo "WARN: SquashFS loop mount unsupported in container; leaving prebuilts uncompressed"
-              rm -rf /tmp/sqfs_probe_src /tmp/sqfs_probe_mnt /tmp/sqfs_probe.sqfs
             fi
           fi
 
