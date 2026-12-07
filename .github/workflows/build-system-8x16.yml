@@ -438,6 +438,14 @@ jobs:
               if vl_needle in vl_src:
                   vl_mk.write_text(vl_src.replace(vl_needle, "\tcat .repo/build-manifest-raw.xml | grep -Ev", 1))
                   print("Applied pruned-build static build-manifest rule")
+
+          bi_py = Path("build/make/tools/releasetools/build_image.py")
+          if bi_py.is_file():
+              bi_src = bi_py.read_text()
+              bi_needle = "      if os.path.isdir(full_src):\n"
+              if bi_src.count(bi_needle) == 1:
+                  bi_py.write_text(bi_src.replace(bi_needle, "      if not os.path.islink(full_src) and os.path.isdir(full_src):\n", 1))
+                  print("Applied CopyInputDirectory symlink-preservation fix in build_image.py")
           PY
 
           if [ "$SQUASHFS_PREBUILTS" = "true" ]; then
@@ -626,6 +634,19 @@ jobs:
           if [ -x "$AVBTOOL" ]; then
             "$AVBTOOL" info_image --image "$OUT_DIR/vbmeta_system.img" | tee "$REL_DIR/vbmeta-system-info.txt"
             "$AVBTOOL" info_image --image "$OUT_DIR/system.img" | tee "$REL_DIR/system-avb.txt" || true
+          fi
+          FSCK="out/host/linux-x86/bin/fsck.erofs"
+          if [ -x "$FSCK" ]; then
+            rm -rf /tmp/chk_sys /tmp/chk_sysext
+            "$FSCK" --extract=/tmp/chk_sys --no-preserve "$OUT_DIR/system.img"
+            "$FSCK" --extract=/tmp/chk_sysext --no-preserve "$OUT_DIR/system_ext.img"
+            test -L /tmp/chk_sys/system/vendor && [ "$(readlink /tmp/chk_sys/system/vendor)" = "/vendor" ]
+            test -L /tmp/chk_sys/system/product && [ "$(readlink /tmp/chk_sys/system/product)" = "/product" ]
+            test -L /tmp/chk_sys/system/system_ext && [ "$(readlink /tmp/chk_sys/system/system_ext)" = "/system_ext" ]
+            test -s /tmp/chk_sysext/etc/init/init.poplar.drm.rc
+            grep -q '^ro\.audio\.ihaladaptervendorextension_enabled=false$' /tmp/chk_sys/system/build.prop
+            rm -rf /tmp/chk_sys /tmp/chk_sysext
+            echo "Verified EROFS symlinks (/system/vendor -> /vendor), init.poplar.drm.rc, and system.prop"
           fi
           [ -f "$OUT_DIR/fastboot-info.txt" ] && cp "$OUT_DIR/fastboot-info.txt" "$REL_DIR/"
 
