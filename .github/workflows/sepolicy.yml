@@ -38,7 +38,7 @@ concurrency:
 jobs:
   sepolicy:
     name: Build + check vendor/recovery sepolicy (${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.runner) || 'namespace-8x16' }})
-    runs-on: ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.runner == 'github-free') && fromJSON('["ubuntu-24.04"]') || fromJSON('["nscloud-ubuntu-24.04-amd64-8x16-with-cache-with-features", "nscloud-cache-tag-poplar-lineage21", "namespace-features:container.privileged=true;container.mount-scratch=true"]') }}
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.runner == 'github-free') && fromJSON('["ubuntu-24.04"]') || fromJSON('["nscloud-ubuntu-24.04-amd64-8x16-with-cache-with-features", "nscloud-cache-tag-poplar-fixed-lineage21", "namespace-features:container.privileged=true;container.mount-scratch=true"]') }}
     timeout-minutes: 120
 
     steps:

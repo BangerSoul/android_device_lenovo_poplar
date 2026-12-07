@@ -26,7 +26,7 @@ jobs:
     name: Build vendor + AVB + boot images (8x16 pruned)
     runs-on:
       - nscloud-ubuntu-22.04-amd64-8x16-with-cache-with-features
-      - nscloud-cache-tag-poplar-lineage21
+      - nscloud-cache-tag-poplar-fixed-lineage21
       - namespace-features:container.privileged=true;container.mount-scratch=true
     timeout-minutes: 170
 
