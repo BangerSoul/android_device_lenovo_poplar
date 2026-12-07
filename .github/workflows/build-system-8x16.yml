@@ -402,7 +402,7 @@ jobs:
               if "dexPool" not in dex_src and d8_needle in dex_src and r8_needle in dex_src:
                   dex_src = dex_src.replace(
                       d8_needle,
-                      'var dexPool = pctx.StaticPool("dexPool", blueprint.PoolParams{Depth: 1})\n\n'
+                      'var dexPool = pctx.StaticPool("dexPool", blueprint.PoolParams{Depth: 2})\n\n'
                       + d8_needle
                       + '\t\tPool: dexPool,\n',
                       1,
@@ -412,7 +412,7 @@ jobs:
                       1,
                   )
                   dex_go.write_text(dex_src)
-                  print("Applied low-RAM dexPool serialization (d8/r8 Depth=1)")
+                  print("Applied low-RAM dexPool limit (d8/r8 Depth=2)")
 
           rust_global = Path("build/soong/rust/config/global.go")
           if rust_global.is_file():
@@ -420,6 +420,14 @@ jobs:
               if '"-C debuginfo=2",' in rg_src:
                   rust_global.write_text(rg_src.replace('"-C debuginfo=2",', '"-C debuginfo=0",', 1))
                   print("Applied low-disk Rust debuginfo=0 override")
+
+          libc_bp = Path("bionic/libc/Android.bp")
+          if libc_bp.is_file():
+              lc_src = libc_bp.read_text()
+              lc_needle = "    cflags: libc_common_flags,\n"
+              if '"-g1"' not in lc_src and lc_src.count(lc_needle) == 1:
+                  libc_bp.write_text(lc_src.replace(lc_needle, '    cflags: libc_common_flags + ["-g1"],\n', 1))
+                  print("Applied bionic/libc -g1 override for ARM32 BIONIC_STOP_UNWIND CFI")
           PY
 
           if [ "$SQUASHFS_PREBUILTS" = "true" ]; then
@@ -549,8 +557,8 @@ jobs:
           if [ "$MEM_GB" -ge 28 ]; then
             BUILD_JOBS="$(nproc)"
           elif [ "$(nproc)" -ge 8 ]; then
-            # Serialized dexPool (Depth=1) + highmem_pool (Depth=1) + -g0 keep 6 C/C++ jobs well within 16 GB RAM.
-            BUILD_JOBS=6
+            # Capped dexPool (Depth=2) + highmem_pool (Depth=1) + -g0 keep 7 C/C++ jobs within 16 GB RAM + 8 GB swap.
+            BUILD_JOBS=7
           else
             BUILD_JOBS=2
           fi
