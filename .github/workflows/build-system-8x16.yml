@@ -84,7 +84,7 @@ jobs:
   build_system:
     name: Build System (${{ github.event.inputs.lunch_variant || 'userdebug' }} / ${{ github.event.inputs.dexpreopt_mode || 'off' }} / ${{ github.event.inputs.runner || 'namespace-8x16' }})
     runs-on: ${{ (github.event.inputs.runner == 'github-free') && fromJSON('["ubuntu-22.04"]') || fromJSON('["nscloud-ubuntu-22.04-amd64-8x16-with-cache-with-features", "nscloud-cache-tag-poplar-lineage21", "namespace-features:container.privileged=true;container.mount-scratch=true"]') }}
-    timeout-minutes: 170
+    timeout-minutes: 175
 
     steps:
       - name: Maximize disk space, install deps & setup scratch swap
@@ -393,6 +393,33 @@ jobs:
               if mem_gb < 24 and "debug.SetMemoryLimit" not in bp_src and bp_needle in bp_src:
                   bp_cmd.write_text(bp_src.replace(bp_needle, bp_guard, 1))
                   print(f"Applied low-RAM RunBlueprint cap (mem_gb={mem_gb}: GOMAXPROCS=2, GOGC=25, GOMEMLIMIT=9GiB)")
+
+          dex_go = Path("build/soong/java/dex.go")
+          if mem_gb < 24 and dex_go.is_file():
+              dex_src = dex_go.read_text()
+              d8_needle = 'var d8, d8RE = pctx.MultiCommandRemoteStaticRules("d8",\n\tblueprint.RuleParams{\n'
+              r8_needle = 'var r8, r8RE = pctx.MultiCommandRemoteStaticRules("r8",\n\tblueprint.RuleParams{\n'
+              if "dexPool" not in dex_src and d8_needle in dex_src and r8_needle in dex_src:
+                  dex_src = dex_src.replace(
+                      d8_needle,
+                      'var dexPool = pctx.StaticPool("dexPool", blueprint.PoolParams{Depth: 1})\n\n'
+                      + d8_needle
+                      + '\t\tPool: dexPool,\n',
+                      1,
+                  ).replace(
+                      r8_needle,
+                      r8_needle + '\t\tPool: dexPool,\n',
+                      1,
+                  )
+                  dex_go.write_text(dex_src)
+                  print("Applied low-RAM dexPool serialization (d8/r8 Depth=1)")
+
+          rust_global = Path("build/soong/rust/config/global.go")
+          if rust_global.is_file():
+              rg_src = rust_global.read_text()
+              if '"-C debuginfo=2",' in rg_src:
+                  rust_global.write_text(rg_src.replace('"-C debuginfo=2",', '"-C debuginfo=0",', 1))
+                  print("Applied low-disk Rust debuginfo=0 override")
           PY
 
           if [ "$SQUASHFS_PREBUILTS" = "true" ]; then
@@ -424,15 +451,18 @@ jobs:
             fi
             rm -rf "$PROBE_SRC" "$PROBE_MNT" "$PROBE_IMG"
             if [ "$SQFS_OK" = "1" ]; then
-              SQFS_IMG="$HOME/prebuilts.sqfs"
-              echo "Compressing $HOME/work/prebuilts -> $SQFS_IMG (zstd)..."
-              mksquashfs "$HOME/work/prebuilts" "$SQFS_IMG" -comp zstd -Xcompression-level 3 -noappend -no-progress -processors "$(nproc)"
-              rm -rf "$HOME/work/prebuilts"
-              mkdir -p "$HOME/work/prebuilts"
-              sudo mount -t squashfs -o loop,ro "$SQFS_IMG" "$HOME/work/prebuilts"
+              for sqfs_dir in prebuilts external; do
+                SQFS_IMG="$HOME/${sqfs_dir}.sqfs"
+                echo "Compressing $HOME/work/${sqfs_dir} -> $SQFS_IMG (zstd)..."
+                mksquashfs "$HOME/work/${sqfs_dir}" "$SQFS_IMG" -comp zstd -Xcompression-level 3 -noappend -no-progress -processors "$(nproc)"
+                rm -rf "$HOME/work/${sqfs_dir}"
+                mkdir -p "$HOME/work/${sqfs_dir}"
+                sudo mount -t squashfs -o loop,ro "$SQFS_IMG" "$HOME/work/${sqfs_dir}"
+                echo "Mounted read-only SquashFS ${sqfs_dir}:"
+                ls -lh "$SQFS_IMG"
+              done
               test -r "$HOME/work/prebuilts/clang/host/linux-x86/clang-r510928/bin/clang"
-              echo "Mounted read-only SquashFS prebuilts:"
-              ls -lh "$SQFS_IMG"
+              test -d "$HOME/work/external/boringssl"
             fi
           fi
 
@@ -467,10 +497,13 @@ jobs:
           GOMEMLIMIT: "10GiB"
           GOMAXPROCS: "2"
           SOONG_UNBUFFERED_OUTPUT: "1"
+          CLANG_DEFAULT_DEBUG_LEVEL: "debug_level_0"
+          NINJA_HIGHMEM_NUM_JOBS: "1"
         run: |
           cd "$HOME/work"
           export LC_ALL=C SKIP_ABI_CHECKS=true ALLOW_MISSING_DEPENDENCIES=true \
-            GOGC=35 GOMEMLIMIT=10GiB GOMAXPROCS=2 SOONG_UNBUFFERED_OUTPUT=1
+            GOGC=35 GOMEMLIMIT=10GiB GOMAXPROCS=2 SOONG_UNBUFFERED_OUTPUT=1 \
+            CLANG_DEFAULT_DEBUG_LEVEL=debug_level_0 NINJA_HIGHMEM_NUM_JOBS=1
 
           case "$DEXPREOPT_MODE" in
             off|false)
@@ -516,8 +549,8 @@ jobs:
           if [ "$MEM_GB" -ge 28 ]; then
             BUILD_JOBS="$(nproc)"
           elif [ "$(nproc)" -ge 8 ]; then
-            # 3 parallel jobs keeps concurrent clang/lld/r8 memory peaks under 16 GB RAM + 6 GB swap.
-            BUILD_JOBS=3
+            # Serialized dexPool (Depth=1) + highmem_pool (Depth=1) + -g0 keep 6 C/C++ jobs well within 16 GB RAM.
+            BUILD_JOBS=6
           else
             BUILD_JOBS=2
           fi
