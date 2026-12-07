@@ -343,6 +343,8 @@ jobs:
           echo "=== Disk BEFORE final .repo cleanup ==="
           df -h / /namespace/scratch 2>/dev/null || df -h
 
+          python3 .repo/repo/repo manifest -o .repo/build-manifest-raw.xml || cp .repo/manifest.xml .repo/build-manifest-raw.xml
+
           rm -rf \
             .repo/project-objects \
             .repo/projects \
@@ -428,6 +430,14 @@ jobs:
               if '"-g1"' not in lc_src and lc_src.count(lc_needle) == 1:
                   libc_bp.write_text(lc_src.replace(lc_needle, '    cflags: libc_common_flags + ["-g1"],\n', 1))
                   print("Applied bionic/libc -g1 override for ARM32 BIONIC_STOP_UNWIND CFI")
+
+          vl_mk = Path("vendor/lineage/config/Android.mk")
+          if vl_mk.is_file():
+              vl_src = vl_mk.read_text()
+              vl_needle = "\tpython3 .repo/repo/repo manifest -o - -r | grep -Ev"
+              if vl_needle in vl_src:
+                  vl_mk.write_text(vl_src.replace(vl_needle, "\tcat .repo/build-manifest-raw.xml | grep -Ev", 1))
+                  print("Applied pruned-build static build-manifest rule")
           PY
 
           if [ "$SQUASHFS_PREBUILTS" = "true" ]; then
