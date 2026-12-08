@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
+# SPDX-License-Identifier: Apache-2.0
 # Device-specific SELinux file contexts for Lenovo TB311FU (poplar / mt6768)
 /dev/block/by-name/boot_a               u:object_r:boot_block_device:s0
 /dev/block/by-name/boot_b               u:object_r:boot_block_device:s0

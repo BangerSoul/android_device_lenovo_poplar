@@ -1,2 +1,4 @@
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
+# SPDX-License-Identifier: Apache-2.0
 # Fallback import when bootloader passes ro.hardware=mt6768
 import /init.recovery.mt8786.rc

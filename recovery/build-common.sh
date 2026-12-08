@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
+# SPDX-License-Identifier: Apache-2.0
 # Shared multi-variant recovery builder for Lenovo Tab TB311FU / XT2573-1 (poplar).
 # Supports RECOVERY_VARIANT=aosp | twrp | orangefox and outputs vendor_boot.img.
 set -euo pipefail

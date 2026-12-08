@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
+# SPDX-License-Identifier: Apache-2.0
 # Android Recovery fstab for Lenovo Tab (TB311FU / poplar)
 # Recovery is embedded in vendor_boot.img (Vendor Ramdisk Entry 1, type=2)
 # Dynamic partitions reside in 11.00 GiB super (EROFS + Ext4 fallback)

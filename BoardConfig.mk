@@ -1,5 +1,6 @@
 #
 # Copyright (C) 2024-2026 The LineageOS Project
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
 #
 # SPDX-License-Identifier: Apache-2.0
 #
@@ -155,6 +156,9 @@ TARGET_VENDOR_PROP += $(DEVICE_PATH)/vendor.prop
 # HIDL / VINTF Manifest
 DEVICE_MANIFEST_FILE += $(DEVICE_PATH)/configs/vintf/manifest.xml
 DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += $(DEVICE_PATH)/configs/vintf/framework_compatibility_matrix.xml
+
+# Vendor security patch level (Stock ZUI 17.5.36.417 ships 2025-09-05)
+VENDOR_SECURITY_PATCH := 2025-09-05
 
 # Sepolicy (only included when MediaTek vendor sepolicy tree is present; minimal recovery manifests omit it)
 ifneq ($(wildcard device/mediatek/sepolicy_vndr/SEPolicy.mk),)

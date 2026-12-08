@@ -198,8 +198,13 @@ jobs:
             "$WORK/kernel/lenovo/poplar"
 
       - name: Build vendorbootimage (${{ matrix.variant }})
+        env:
+          BUILD_USERNAME: BangerSoul
+          BUILD_HOSTNAME: poplar-ci
         run: |
           cd "$HOME/work"
+          export BUILD_USERNAME=BangerSoul
+          export BUILD_HOSTNAME=poplar-ci
           export USE_CCACHE=1
           export GOGC=50
           export GOMAXPROCS=2

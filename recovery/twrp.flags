@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
+# SPDX-License-Identifier: Apache-2.0
 # Android TWRP / OrangeFox fstab flags for Lenovo Tab (TB311FU / XT2573-1 / poplar)
 # Boot Header v4 Architecture: NO physical recovery partition (embedded in vendor_boot).
 # Protected NV / calibration partitions are backup-only and never flagged wipeingui.

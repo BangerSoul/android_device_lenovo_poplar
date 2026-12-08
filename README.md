@@ -12,9 +12,18 @@ This branch contains device-specific recovery configuration and TWRP/OrangeFox b
 
 ## Recovery builds
 
-Use a compatible TWRP or OrangeFox source checkout, select its supported source branch, sync its dependencies, and place this device tree at `device/lenovo/poplar`. Supply compatible kernel and vendor trees as required by that checkout. The related [proprietary vendor repository](https://github.com/BangerSoul/proprietary_vendor_lenovo_poplar) tracks LineageOS 21.0 vendor inputs and documents its stock-firmware baseline. Do not assume the vendor blobs or kernel are compatible with an arbitrary recovery base.
+Use a compatible TWRP or OrangeFox source checkout, select its supported source branch, sync its dependencies, and place this device tree at `device/lenovo/poplar`. Supply compatible kernel and vendor trees as required by that checkout. The related [proprietary vendor repository](https://github.com/BangerSoul/proprietary_vendor_lenovo_poplar) tracks LineageOS 21.0 vendor inputs aligned with Lenovo Stock `ZUI 17.5.36.417` (`36.417.260709W`, SPL `2025-09-05`). Do not assume the vendor blobs or kernel are compatible with an arbitrary recovery base.
 
 Builder instructions and options are in [`recovery/README.md`](recovery/README.md). The helpers build `vendorbootimage` only. They do not switch source branches, fetch repositories, or flash devices. Because TB311FU has no standalone recovery partition, do not treat a recovery image as a `recovery.img` flash target.
+
+## Maintainer & Credits
+
+- **Maintainer:** Azmathulla Shaik ([@BangerSoul](https://github.com/BangerSoul))
+- **Credits:**
+  - The LineageOS Project (`lineage-21.0`)
+  - The Android Open Source Project (AOSP)
+  - TeamWin Recovery Project (TWRP) & OrangeFox Recovery Project
+  - Lenovo Group Limited & MediaTek Inc. (Stock ZUI `17.5.36.417` firmware, HALs, and Linux 6.6 GKI kernel modules)
 
 ## Safety and validation
 

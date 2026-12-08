@@ -1,5 +1,6 @@
 #
 # Copyright (C) 2024-2026 The LineageOS Project
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
 #
 # SPDX-License-Identifier: Apache-2.0
 #
@@ -35,6 +36,8 @@
 /dev/wmtWifi                                                    0660    wifi    wifi
 /dev/fw_log_wifi                                                0660    wifi    wifi
 /dev/btif                                                       0600    system  system
+/dev/stpant                                                     0660    system  system
+/dev/fm                                                         0660    media   media
 
 # Mali-G52 GPU & ION / DMA-BUF Heaps
 /dev/mali0                                                      0666    system  graphics
@@ -47,6 +50,11 @@
 /dev/dma_heap/mtk_svp_region-aligned                            0444    system  system
 /dev/dma_heap/mtk_prot_region                                   0444    system  system
 /dev/dma_heap/mtk_prot_region-aligned                           0444    system  system
+/dev/dma_heap/mtk_2d_fr_region                                  0444    system  system
+/dev/dma_heap/mtk_2d_fr_region-aligned                          0444    system  system
+/dev/dma_heap/mtk_wfd_region                                    0444    system  system
+/dev/dma_heap/mtk_wfd_region-aligned                            0444    system  system
+/dev/dma_heap/mtk_wfd_page-uncached                             0444    system  system
 
 # Display & MDP
 /dev/mt-mdp                                                     0660    system  media
@@ -61,26 +69,50 @@
 /dev/camera-mem                                                 0660    system  camera
 /dev/camera-isp                                                 0660    system  camera
 /dev/camera-dip                                                 0660    system  camera
+/dev/camera-tsf                                                 0660    system  camera
 /dev/camera-dpe                                                 0660    system  camera
+/dev/camera-mfb                                                 0660    system  camera
+/dev/camera-rsc                                                 0660    system  camera
+/dev/camera-owe                                                 0660    system  camera
 /dev/camera-fdvt                                                0660    system  camera
+/dev/camera-wpe                                                 0660    system  camera
 /dev/camera-pipemgr                                             0660    system  camera
 /dev/kd_camera_hw                                               0660    system  camera
+/dev/kd_camera_hw_bus2                                          0660    system  camera
 /dev/seninf                                                     0660    system  camera
+/dev/flashlight                                                 0660    system  camera
+/dev/FM50AF                                                     0660    system  camera
+/dev/CAM_CAL_DRV                                                0660    system  camera
+/dev/MAINAF                                                     0660    system  camera
+/dev/MAIN2AF                                                    0660    system  camera
+/dev/SUBAF                                                      0660    system  camera
+/dev/vpu                                                        0660    system  camera
 /dev/ccu                                                        0660    system  camera
 /dev/video*                                                     0660    media   system
 /dev/media*                                                     0660    camera  system
 /dev/v4l-subdev*                                                0660    camera  system
 
-# Audio & Video Codec
+# Audio, Video Codec & Widevine
 /dev/audio_ipi                                                  0640    media   media
 /dev/audio_scp                                                  0640    media   media
 /dev/offloadservice                                             0640    media   media
 /dev/vcu                                                        0660    media   system
+/dev/drm_wv                                                     0660    media   system
 
-# Sensors, SCP & TEE
+# Sensors, SCP, TEE, OTP & Hang Detect
 /dev/scp                                                        0440    root    system
 /dev/sspm                                                       0440    root    system
 /dev/gz_kree                                                    0660    system  system
+/dev/gzvm                                                       0666    root    root
+/dev/trusty-ipc-dev0                                            0660    system  system
+/dev/nebula-ipc-dev0                                            0660    system  system
+/dev/otp                                                        0660    system  system
+/dev/block/by-name/otp                                          0660    root    system
+/dev/block/by-name/secro                                        0640    root    system
+/dev/access-kregistry                                           0660    system  system
+/dev/RT_Monitor                                                 0660    system  system
+/dev/kick_powerkey                                              0660    system  system
 /dev/touch                                                      0660    root    system
+/dev/hotknot                                                    0660    root    system
 /dev/alarm                                                      0660    root    system
 /dev/bus/usb/*                                                  0660    root    usb

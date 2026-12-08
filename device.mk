@@ -1,5 +1,6 @@
 #
 # Copyright (C) 2024-2026 The LineageOS Project
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
 #
 # SPDX-License-Identifier: Apache-2.0
 #
@@ -67,17 +68,30 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/recovery/root/init.recovery.usb.rc:$(TARGET_COPY_OUT_RECOVERY)/root/init.recovery.usb.rc \
     $(LOCAL_PATH)/recovery/twrp.flags:$(TARGET_COPY_OUT_RECOVERY)/root/system/etc/twrp.flags
 
-# Inherit Touchscreen, DVFS, Thermal & TEE Stability Assets Directly into Recovery Ramdisk when Vendor Tree Exists
-ifneq ($(wildcard vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/hx83102e.ko),)
+# Himax touchscreen firmware (needed before first-stage init mounts /vendor)
+ifneq ($(wildcard vendor/lenovo/poplar/proprietary/vendor/firmware/Hx83102e_firmware.bin),)
 PRODUCT_COPY_FILES += \
-    vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/hx83102e.ko:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/lib/modules/hx83102e.ko \
-    vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/jd9366ts.ko:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/lib/modules/jd9366ts.ko \
-    vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/nt36523h.ko:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/lib/modules/nt36523h.ko \
+    vendor/lenovo/poplar/proprietary/vendor/firmware/Hx83102e_firmware.bin:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/firmware/Hx83102e_firmware.bin \
+    vendor/lenovo/poplar/proprietary/vendor/firmware/Hx83102e_firmware_COSTDOWN.bin:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/firmware/Hx83102e_firmware_COSTDOWN.bin \
+    vendor/lenovo/poplar/proprietary/vendor/firmware/Hx83102e_mpfw.bin:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/firmware/Hx83102e_mpfw.bin \
+    vendor/lenovo/poplar/proprietary/vendor/firmware/Hx83102e_mpfw_COSTDOWN.bin:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/firmware/Hx83102e_mpfw_COSTDOWN.bin \
+    vendor/lenovo/poplar/proprietary/vendor/firmware/hx83102e_criteria.csv:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/firmware/hx83102e_criteria.csv \
+    vendor/lenovo/poplar/proprietary/vendor/firmware/hx83102e_criteria_costdown.csv:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/firmware/hx83102e_criteria_costdown.csv
+endif
+
+# First-stage & recovery kernel modules (Stock 36.417 GKI 6.6 + modules.{load,load.recovery,dep,alias,softdep})
+ifneq ($(wildcard $(LOCAL_PATH)/prebuilt/modules/*.ko),)
+PREBUILT_RAMDISK_MODULES_DIR := $(LOCAL_PATH)/prebuilt/modules
+PRODUCT_COPY_FILES += \
+    $(foreach mod,$(sort $(wildcard $(PREBUILT_RAMDISK_MODULES_DIR)/*.ko $(PREBUILT_RAMDISK_MODULES_DIR)/modules.*)),$(mod):$(TARGET_COPY_OUT_VENDOR_RAMDISK)/lib/modules/$(notdir $(mod))) \
+    $(foreach mod,$(sort $(wildcard $(PREBUILT_RAMDISK_MODULES_DIR)/*.ko $(PREBUILT_RAMDISK_MODULES_DIR)/modules.*)),$(mod):$(TARGET_COPY_OUT_RECOVERY)/root/lib/modules/$(notdir $(mod)))
+endif
+
+# Inherit DVFS & thermal vendor modules into recovery ramdisk when vendor tree exists
+ifneq ($(wildcard vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/CPU_DVFS.ko),)
+PRODUCT_COPY_FILES += \
     vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/CPU_DVFS.ko:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/lib/modules/CPU_DVFS.ko \
     vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/thermal_monitor.ko:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/lib/modules/thermal_monitor.ko \
-    vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/hx83102e.ko:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib/modules/hx83102e.ko \
-    vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/jd9366ts.ko:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib/modules/jd9366ts.ko \
-    vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/nt36523h.ko:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib/modules/nt36523h.ko \
     vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/CPU_DVFS.ko:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib/modules/CPU_DVFS.ko \
     vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/thermal_monitor.ko:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib/modules/thermal_monitor.ko
 endif
@@ -87,6 +101,13 @@ PRODUCT_COPY_FILES += \
     vendor/lenovo/poplar/proprietary/vendor/bin/teei_daemon:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/bin/teei_daemon \
     vendor/lenovo/poplar/proprietary/vendor/bin/init_thh:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/bin/init_thh \
     vendor/lenovo/poplar/proprietary/vendor/lib64/libteei_daemon_vfs.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/libteei_daemon_vfs.so \
+    vendor/lenovo/poplar/proprietary/vendor/lib64/libimsg_log.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/libimsg_log.so \
+    vendor/lenovo/poplar/proprietary/vendor/lib64/vendor.microtrust.hardware.thh@2.0.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/vendor.microtrust.hardware.thh@2.0.so \
+    vendor/lenovo/poplar/proprietary/vendor/lib64/libcxx_stk.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/libcxx_stk.so \
+    vendor/lenovo/poplar/proprietary/vendor/lib64/libbase_stk.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/libbase_stk.so \
+    vendor/lenovo/poplar/proprietary/vendor/lib64/libcutils_stk.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/libcutils_stk.so \
+    vendor/lenovo/poplar/proprietary/vendor/lib64/libutils_stk.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/libutils_stk.so \
+    vendor/lenovo/poplar/proprietary/vendor/lib64/libhidlbase_stk.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/libhidlbase_stk.so \
     $(foreach ta,$(wildcard vendor/lenovo/poplar/proprietary/vendor/thh/ta/*),$(ta):$(TARGET_COPY_OUT_RECOVERY)/root/vendor/thh/ta/$(notdir $(ta)))
 endif
 

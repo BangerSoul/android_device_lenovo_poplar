@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Azmathulla Shaik (@BangerSoul)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Device-specific OrangeFox setup for Lenovo Tab TB311FU / Moto Pad 60 Lite (poplar).
 

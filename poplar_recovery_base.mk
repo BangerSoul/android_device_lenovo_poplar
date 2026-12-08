@@ -1,5 +1,6 @@
 #
 # Copyright (C) 2024-2026 The LineageOS Project
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
 #
 # SPDX-License-Identifier: Apache-2.0
 #
@@ -34,6 +35,7 @@ else
         ifneq ($(wildcard $(SRC_TARGET_DIR)/product/full_base.mk),)
             $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base.mk)
         endif
+        TARGET_UNOFFICIAL_BUILD_ID := BangerSoul
         $(call inherit-product, vendor/lineage/config/common_full_tablet_wifionly.mk)
     else
         ifneq ($(wildcard $(SRC_TARGET_DIR)/product/base.mk),)
@@ -56,8 +58,8 @@ PRODUCT_MANUFACTURER := Lenovo
 PRODUCT_GMS_CLIENTID_BASE := android-lenovo
 
 PRODUCT_BUILD_PROP_OVERRIDES += \
-    BuildDesc="TB311FU-user 16 BP2A.250605.031.A3 508 release-keys" \
-    BuildFingerprint=alps/TB311FU/TB311FU:16/BP2A.250605.031.A3/36.508.261024W:user/release-keys \
+    BuildDesc="TB311FU-user 16 BP2A.250605.031.A3 417 release-keys" \
+    BuildFingerprint=Lenovo/TB311FU/TB311FU:16/BP2A.250605.031.A3/36.417.260709W:user/release-keys \
     DeviceName=TB311FU \
     DeviceProduct=TB311FU \
     SystemDevice=TB311FU \

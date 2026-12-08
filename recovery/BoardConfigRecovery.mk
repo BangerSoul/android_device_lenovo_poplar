@@ -1,3 +1,4 @@
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
 # SPDX-License-Identifier: Apache-2.0
 #
 # Multi-variant recovery configuration for Lenovo Tab (TB311FU / XT2573-1 / poplar).

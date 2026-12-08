@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
+# SPDX-License-Identifier: Apache-2.0
 # Recovery initialization for Lenovo Tab (TB311FU / XT2573-1 / poplar - MediaTek MT8786 / MT6768)
 
 on early-init
@@ -20,7 +22,15 @@ on init
     write /sys/class/leds/lcd-backlight/brightness 1024
 
 on fs
-    wait /dev/block/platform/bootdevice
+    # Enable MediaTek musb-hdrc peripheral mode (CDP/SDP) for recovery adb/fastbootd
+    write /sys/class/udc/musb-hdrc/device/cmode 2
+
+    # Pet MediaTek TOPRGU hardware watchdog once mtk_wdt.ko exposes /dev/watchdog
+    start watchdogd
+
+    # Wait briefly for eMMC host controller and expose legacy MediaTek bootdevice links
+    wait /dev/block/platform/11230000.mmc 5
+    symlink /dev/block/platform/11230000.mmc /dev/block/platform/bootdevice
     symlink /dev/block/platform/bootdevice /dev/block/bootdevice
 
     # Allow USB OTG host role switching in recovery
@@ -37,16 +47,20 @@ on post-fs
     symlink /dev/block/mmcblk0boot1 /dev/block/by-name/preloader_raw_b
 
 on early-boot
-    # Load staged touch & stability kernel modules when present in recovery/vendor ramdisk
+    # Load optional vendor thermal/DVFS modules if staged
     insmod /vendor/lib/modules/CPU_DVFS.ko
     insmod /vendor/lib/modules/thermal_monitor.ko
-    insmod /vendor/lib/modules/hx83102e.ko
-    insmod /vendor/lib/modules/jd9366ts.ko
-    insmod /vendor/lib/modules/nt36523h.ko
 
 on boot
     # Initialize TrustKernel / Beanpod TEE daemon if staged for FBE keystore/keymaster
     start teei_daemon_rec
+
+service watchdogd /system/bin/watchdogd 10 20
+    user root
+    group root
+    disabled
+    oneshot
+    seclabel u:r:watchdogd:s0
 
 service teei_daemon_rec /vendor/bin/teei_daemon
     user root
