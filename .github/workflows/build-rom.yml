@@ -37,6 +37,11 @@ on:
         options:
           - boot-images
           - bacon
+      include_gapps:
+        description: "Bake MindTheGapps 14 (upsilon) (`false` = Vanilla)"
+        required: false
+        type: boolean
+        default: true
       runner:
         description: "Runner (`8x16` = Developer trial max; `16x32`/`32x64` = Paid/OSS; `github-free` = fallback)"
         required: true
@@ -234,6 +239,8 @@ jobs:
           df -h / /namespace/scratch 2>/dev/null || df -h
 
       - name: Stage poplar device, vendor, kernel, and MediaTek trees
+        env:
+          INCLUDE_GAPPS: ${{ inputs.include_gapps }}
         run: |
           WORK="$HOME/work"
           mkdir -p "$WORK/device/lenovo" "$WORK/vendor/lenovo" "$WORK/kernel/lenovo" \
@@ -251,12 +258,36 @@ jobs:
           git clone --depth=1 -b lineage-21 \
             https://github.com/LineageOS/android_device_mediatek_sepolicy_vndr.git \
             "$WORK/device/mediatek/sepolicy_vndr"
+          if [ "$INCLUDE_GAPPS" = "true" ]; then
+            GAPPS_DIR="$WORK/vendor/gapps"
+            rm -rf "$GAPPS_DIR" && mkdir -p "$GAPPS_DIR"
+            git -C "$GAPPS_DIR" init -q
+            git -C "$GAPPS_DIR" remote add origin https://gitlab.com/MindTheGapps/vendor_gapps.git
+            git -C "$GAPPS_DIR" sparse-checkout init --cone
+            git -C "$GAPPS_DIR" sparse-checkout set arm64 common overlay
+            git -C "$GAPPS_DIR" fetch --depth=1 --no-tags origin upsilon
+            git -C "$GAPPS_DIR" checkout -q FETCH_HEAD
+            rm -rf "$GAPPS_DIR/.git"
+            test -f "$GAPPS_DIR/arm64/arm64-vendor.mk"
+            du -sh "$GAPPS_DIR"
+          fi
 
       - name: Build LineageOS 21.0 (${{ github.event.inputs.target || 'boot-images' }})
+        env:
+          INCLUDE_GAPPS: ${{ inputs.include_gapps }}
+          BUILD_USERNAME: BangerSoul
+          BUILD_HOSTNAME: poplar-ci
         run: |
           cd "$HOME/work"
           export LC_ALL=C
           export SKIP_ABI_CHECKS=true
+          export BUILD_USERNAME=BangerSoul
+          export BUILD_HOSTNAME=poplar-ci
+          if [ "$INCLUDE_GAPPS" = "true" ]; then
+            export WITH_GAPPS=true
+          else
+            export WITH_GAPPS=false
+          fi
           export GOGC=50
           export GOMAXPROCS=2
           LUNCH_VARIANT="${{ github.event.inputs.lunch_variant || 'userdebug' }}"

@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
+# SPDX-License-Identifier: Apache-2.0
 # MediaTek Stock 36.417 AIDL binder & device-specific SELinux rules
 
 # --- Minimal domains for shipped Stock services missing from HIDL-era sepolicy_vndr ---

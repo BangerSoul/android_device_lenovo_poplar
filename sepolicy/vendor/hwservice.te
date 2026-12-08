@@ -1,2 +1,4 @@
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
+# SPDX-License-Identifier: Apache-2.0
 # Vendor HIDL hardware service types missing from base sepolicy_vndr
 type hal_dms_hwservice, hwservice_manager_type;

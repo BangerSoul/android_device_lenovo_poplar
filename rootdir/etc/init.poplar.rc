@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
+# SPDX-License-Identifier: Apache-2.0
 # Device-specific init hooks for Lenovo TB311FU (poplar).
 # GKI DLKM loading and vendor.all.modules.ready=1 are owned by Stock init.mtkgki.rc (insmod_sh).
 

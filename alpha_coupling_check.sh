@@ -1,4 +1,6 @@
 #!/bin/bash
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
+# SPDX-License-Identifier: Apache-2.0
 #
 # alpha_coupling_check.sh — compare vendor_dlkm and system build identities
 # for the Poplar fixed-partition bundle.

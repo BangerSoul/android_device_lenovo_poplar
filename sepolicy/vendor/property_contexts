@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
+# SPDX-License-Identifier: Apache-2.0
 # NVRAM / Lenovo / GPU / Camera / BoostFwk vendor properties
 vendor.service.wifi_nvram              u:object_r:vendor_mtk_service_wifi_nvram_prop:s0
 vendor.service.connxo_nvram.file       u:object_r:vendor_mtk_service_connxo_nvram_prop:s0

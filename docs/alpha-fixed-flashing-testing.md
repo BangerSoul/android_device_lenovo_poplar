@@ -1,6 +1,6 @@
-# Poplar LineageOS 21.0 Alpha: fixed partition bundle
+# Poplar LineageOS 21.0: fixed partition bundle
 
-This bundle updates `boot`, `init_boot`, `vendor_boot`, `vendor`, `vendor_dlkm`, `system_dlkm`, `vbmeta_vendor`, and `vbmeta` for full Stock 36.417 hardware HALs & GKI 6.6.x DLKM modules while retaining the LineageOS 21 recovery setup. It was built for Lenovo TB311FU and Motorola XT2573-1 (`tb8786p1_64_k66`). It must be used with `system`, `system_ext`, `product`, `odm_dlkm`, and `vbmeta_system` from the alpha release named in `BUILD_INFO.txt`.
+This bundle updates `boot`, `init_boot`, `vendor_boot`, `vendor`, `vendor_dlkm`, `system_dlkm`, `vbmeta_vendor`, and `vbmeta` for full Stock 36.417 hardware HALs & GKI 6.6.x DLKM modules while retaining the LineageOS 21 recovery setup. It was built for Lenovo TB311FU (`poplar` / `tb8786p1_64_k66`). For standalone Alpha/CI bundles, pair it with `system`, `system_ext`, `product`, `odm_dlkm`, and `vbmeta_system` from the base release named in `BUILD_INFO.txt`; consolidated Beta releases ship all partitions in one download.
 
 ## Download and verify
 

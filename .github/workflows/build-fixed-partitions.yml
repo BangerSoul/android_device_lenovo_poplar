@@ -7,7 +7,12 @@ on:
         description: "Alpha release supplying unchanged logical partition AVB descriptors"
         required: true
         type: string
-        default: lineage-21.0-20261127-alpha
+        default: lineage-21.0-alpha
+      secondary_alpha_tag:
+        description: "Optional second system release tag (e.g. GApps) to also emit vbmeta-secondary.img"
+        required: false
+        type: string
+        default: ""
       publish_release:
         description: "Publish the verified partition bundle to the stable alpha latest-fixed release"
         required: true
@@ -247,9 +252,12 @@ jobs:
           python3 "$V/tools/elf_congruence_check.py" "$V/proprietary/vendor" --strict | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Build only fixed partitions
+        env:
+          BUILD_USERNAME: BangerSoul
+          BUILD_HOSTNAME: poplar-ci
         run: |
           cd "$HOME/work"
-          export LC_ALL=C SKIP_ABI_CHECKS=true ALLOW_MISSING_DEPENDENCIES=true GOGC=50 GOMAXPROCS=2
+          export LC_ALL=C SKIP_ABI_CHECKS=true ALLOW_MISSING_DEPENDENCIES=true BUILD_USERNAME=BangerSoul BUILD_HOSTNAME=poplar-ci GOGC=50 GOMAXPROCS=2
           set +e +u
           set +o pipefail
           source build/envsetup.sh
@@ -287,6 +295,7 @@ jobs:
       - name: Refresh root vbmeta for the fixed images and verify the bundle
         env:
           ALPHA_TAG: ${{ inputs.alpha_tag }}
+          SECONDARY_ALPHA_TAG: ${{ inputs.secondary_alpha_tag }}
         run: |
           cd "$HOME/work"
           OUT_DIR="out/target/product/poplar"
@@ -342,6 +351,36 @@ jobs:
             --expected_chain_partition boot:1:/tmp/alpha_fixed/testkey.avbpubkey \
             --expected_chain_partition vbmeta_system:2:/tmp/alpha_fixed/testkey.avbpubkey \
             --expected_chain_partition vbmeta_vendor:3:/tmp/alpha_fixed/testkey.avbpubkey
+          if [ -n "$SECONDARY_ALPHA_TAG" ]; then
+            mkdir -p /tmp/alpha_secondary /tmp/avb_verify_secondary
+            DL_SEC="https://github.com/BangerSoul/android_device_lenovo_poplar/releases/download/$SECONDARY_ALPHA_TAG"
+            for img in odm_dlkm.img product.img vbmeta_system.img; do
+              curl -fsSL --retry 3 "$DL_SEC/$img" -o "/tmp/alpha_secondary/$img"
+            done
+            "$AVBTOOL" make_vbmeta_image \
+              --flags 3 \
+              --padding_size 4096 \
+              --algorithm SHA256_RSA4096 \
+              --key "$KEY" \
+              --chain_partition boot:1:/tmp/alpha_fixed/testkey.avbpubkey \
+              --chain_partition vbmeta_system:2:/tmp/alpha_fixed/testkey.avbpubkey \
+              --chain_partition vbmeta_vendor:3:/tmp/alpha_fixed/testkey.avbpubkey \
+              --include_descriptors_from_image "$ART_DIR/init_boot.img" \
+              --include_descriptors_from_image "$ART_DIR/vendor_boot.img" \
+              --include_descriptors_from_image /tmp/alpha_secondary/odm_dlkm.img \
+              --include_descriptors_from_image /tmp/alpha_secondary/product.img \
+              --include_descriptors_from_image "$ART_DIR/system_dlkm.img" \
+              --include_descriptors_from_image "$ART_DIR/vendor_dlkm.img" \
+              --output "$ART_DIR/vbmeta-secondary.img"
+            ln -sf /tmp/alpha_secondary/*.img /tmp/avb_verify_secondary/
+            ln -sf "$ART_DIR"/*.img /tmp/avb_verify_secondary/
+            "$AVBTOOL" verify_image \
+              --image /tmp/avb_verify_secondary/vbmeta-secondary.img \
+              --key "$KEY" \
+              --expected_chain_partition boot:1:/tmp/alpha_fixed/testkey.avbpubkey \
+              --expected_chain_partition vbmeta_system:2:/tmp/alpha_fixed/testkey.avbpubkey \
+              --expected_chain_partition vbmeta_vendor:3:/tmp/alpha_fixed/testkey.avbpubkey
+          fi
           "$UNPACK" --boot_img "$ART_DIR/vendor_boot.img" --out /tmp/fixed-vendor-boot \
             | tee "$ART_DIR/vendor-boot-unpack.txt"
           grep -qE '^dtb size: [1-9][0-9]+' "$ART_DIR/vendor-boot-unpack.txt"

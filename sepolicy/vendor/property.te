@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
+# SPDX-License-Identifier: Apache-2.0
 # NVRAM / Lenovo / BoostFwk device properties set by vendor daemons
 vendor_restricted_prop(vendor_mtk_service_wifi_nvram_prop)
 vendor_restricted_prop(vendor_mtk_service_connxo_nvram_prop)

@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
+# SPDX-License-Identifier: Apache-2.0
 # Custom file types for Lenovo TB311FU (poplar)
 type lenovocust_file, file_type;
 type sysfs_lcd_name, fs_type, sysfs_type;

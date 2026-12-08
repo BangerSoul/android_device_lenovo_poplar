@@ -1,5 +1,6 @@
 #
 # Copyright (C) 2024-2026 The LineageOS Project
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
 #
 # SPDX-License-Identifier: Apache-2.0
 #
@@ -8,8 +9,16 @@
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base.mk)
 
+# Unofficial build identifier (set before common LineageOS inherits)
+TARGET_UNOFFICIAL_BUILD_ID := BangerSoul
+
 # Inherit some common LineageOS stuff.
 $(call inherit-product, vendor/lineage/config/common_full_tablet_wifionly.mk)
+
+# Optional MindTheGapps 14 (arm64)
+ifeq ($(WITH_GAPPS),true)
+$(call inherit-product-if-exists, vendor/gapps/arm64/arm64-vendor.mk)
+endif
 
 # Inherit from poplar device configuration.
 $(call inherit-product, device/lenovo/poplar/device.mk)

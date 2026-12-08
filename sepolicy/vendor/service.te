@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
+# SPDX-License-Identifier: Apache-2.0
 # MediaTek AIDL service types not declared in HIDL-era sepolicy_vndr
 type mtk_hal_pq_service,            protected_service, hal_service_type, service_manager_type;
 type mtk_hal_composer_ext_service,  protected_service, hal_service_type, service_manager_type;

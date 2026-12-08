@@ -59,6 +59,11 @@ on:
         required: false
         type: boolean
         default: false
+      include_gapps:
+        description: "Bake MindTheGapps 14 (upsilon) into product/system_ext (`false` = Vanilla)"
+        required: false
+        type: boolean
+        default: true
       runner:
         description: "Runner backend (`namespace-8x16` trial default, `github-free` fallback)"
         required: true
@@ -82,7 +87,7 @@ concurrency:
 
 jobs:
   build_system:
-    name: Build System (${{ github.event.inputs.lunch_variant || 'userdebug' }} / ${{ github.event.inputs.dexpreopt_mode || 'off' }} / ${{ github.event.inputs.runner || 'namespace-8x16' }})
+    name: Build System (${{ github.event.inputs.lunch_variant || 'userdebug' }} / ${{ github.event.inputs.include_gapps == 'false' && 'vanilla' || 'gapps' }} / ${{ github.event.inputs.dexpreopt_mode || 'off' }} / ${{ github.event.inputs.runner || 'namespace-8x16' }})
     runs-on: ${{ (github.event.inputs.runner == 'github-free') && fromJSON('["ubuntu-22.04"]') || fromJSON('["nscloud-ubuntu-22.04-amd64-8x16-with-cache-with-features", "nscloud-cache-tag-poplar-lineage21", "namespace-features:container.privileged=true;container.mount-scratch=true"]') }}
     timeout-minutes: 177
 
@@ -496,6 +501,8 @@ jobs:
           df -h / /namespace/scratch 2>/dev/null || df -h
 
       - name: Stage poplar device, vendor, kernel, and MediaTek trees
+        env:
+          INCLUDE_GAPPS: ${{ inputs.include_gapps }}
         run: |
           WORK="$HOME/work"
           mkdir -p "$WORK/device/lenovo" "$WORK/vendor/lenovo" "$WORK/kernel/lenovo" \
@@ -513,12 +520,28 @@ jobs:
           git clone --depth=1 -b lineage-21 \
             https://github.com/LineageOS/android_device_mediatek_sepolicy_vndr.git \
             "$WORK/device/mediatek/sepolicy_vndr"
+          if [ "$INCLUDE_GAPPS" = "true" ]; then
+            GAPPS_DIR="$WORK/vendor/gapps"
+            rm -rf "$GAPPS_DIR" && mkdir -p "$GAPPS_DIR"
+            git -C "$GAPPS_DIR" init -q
+            git -C "$GAPPS_DIR" remote add origin https://gitlab.com/MindTheGapps/vendor_gapps.git
+            git -C "$GAPPS_DIR" sparse-checkout init --cone
+            git -C "$GAPPS_DIR" sparse-checkout set arm64 common overlay
+            git -C "$GAPPS_DIR" fetch --depth=1 --no-tags origin upsilon
+            git -C "$GAPPS_DIR" checkout -q FETCH_HEAD
+            rm -rf "$GAPPS_DIR/.git"
+            test -f "$GAPPS_DIR/arm64/arm64-vendor.mk"
+            du -sh "$GAPPS_DIR"
+          fi
 
       - name: Build LineageOS 21.0 system partitions
         env:
           LUNCH_VARIANT: ${{ github.event.inputs.lunch_variant || 'userdebug' }}
           DEXPREOPT_MODE: ${{ github.event.inputs.dexpreopt_mode || 'off' }}
           INCLUDE_OTATOOLS: ${{ github.event.inputs.include_otatools || false }}
+          INCLUDE_GAPPS: ${{ inputs.include_gapps }}
+          BUILD_USERNAME: BangerSoul
+          BUILD_HOSTNAME: poplar-ci
           GOGC: "35"
           GOMEMLIMIT: "10GiB"
           GOMAXPROCS: "2"
@@ -528,8 +551,15 @@ jobs:
         run: |
           cd "$HOME/work"
           export LC_ALL=C SKIP_ABI_CHECKS=true ALLOW_MISSING_DEPENDENCIES=true \
+            BUILD_USERNAME=BangerSoul BUILD_HOSTNAME=poplar-ci \
             GOGC=35 GOMEMLIMIT=10GiB GOMAXPROCS=2 SOONG_UNBUFFERED_OUTPUT=1 \
             CLANG_DEFAULT_DEBUG_LEVEL=debug_level_0 NINJA_HIGHMEM_NUM_JOBS=1
+
+          if [ "$INCLUDE_GAPPS" = "true" ]; then
+            export WITH_GAPPS=true
+          else
+            export WITH_GAPPS=false
+          fi
 
           case "$DEXPREOPT_MODE" in
             off|false)
@@ -618,6 +648,7 @@ jobs:
           INCLUDE_OTATOOLS: ${{ github.event.inputs.include_otatools || false }}
           LUNCH_VARIANT: ${{ github.event.inputs.lunch_variant || 'userdebug' }}
           DEXPREOPT_MODE: ${{ github.event.inputs.dexpreopt_mode || 'off' }}
+          INCLUDE_GAPPS: ${{ inputs.include_gapps }}
         run: |
           set -euo pipefail
           cd "$HOME/work"
@@ -637,16 +668,29 @@ jobs:
           fi
           FSCK="out/host/linux-x86/bin/fsck.erofs"
           if [ -x "$FSCK" ]; then
-            rm -rf /tmp/chk_sys /tmp/chk_sysext
+            rm -rf /tmp/chk_sys /tmp/chk_sysext /tmp/chk_prod
             "$FSCK" --extract=/tmp/chk_sys --no-preserve "$OUT_DIR/system.img"
             "$FSCK" --extract=/tmp/chk_sysext --no-preserve "$OUT_DIR/system_ext.img"
+            "$FSCK" --extract=/tmp/chk_prod --no-preserve "$OUT_DIR/product.img"
             test -L /tmp/chk_sys/system/vendor && [ "$(readlink /tmp/chk_sys/system/vendor)" = "/vendor" ]
             test -L /tmp/chk_sys/system/product && [ "$(readlink /tmp/chk_sys/system/product)" = "/product" ]
             test -L /tmp/chk_sys/system/system_ext && [ "$(readlink /tmp/chk_sys/system/system_ext)" = "/system_ext" ]
             test -s /tmp/chk_sysext/etc/init/init.poplar.drm.rc
             grep -q '^ro\.audio\.ihaladaptervendorextension_enabled=false$' /tmp/chk_sys/system/build.prop
-            rm -rf /tmp/chk_sys /tmp/chk_sysext
-            echo "Verified EROFS symlinks (/system/vendor -> /vendor), init.poplar.drm.rc, and system.prop"
+            grep -q '^ro\.build\.user=BangerSoul$' /tmp/chk_sys/system/build.prop
+            grep -q '^ro\.build\.host=poplar-ci$' /tmp/chk_sys/system/build.prop
+            grep -qE '^ro\.lineage\.display\.version=21-[0-9]+-UNOFFICIAL-BangerSoul-poplar$' /tmp/chk_sys/system/build.prop
+            if [ "$INCLUDE_GAPPS" = "true" ]; then
+              test -s /tmp/chk_prod/priv-app/Phonesky/Phonesky.apk
+              test -s /tmp/chk_prod/priv-app/GmsCore/GmsCore.apk
+              test -s /tmp/chk_prod/etc/init/gapps.rc
+              test -s /tmp/chk_sysext/priv-app/GoogleServicesFramework/GoogleServicesFramework.apk
+            else
+              test ! -e /tmp/chk_prod/priv-app/Phonesky/Phonesky.apk
+              test ! -e /tmp/chk_prod/priv-app/GmsCore/GmsCore.apk
+            fi
+            rm -rf /tmp/chk_sys /tmp/chk_sysext /tmp/chk_prod
+            echo "Verified EROFS symlinks, identity props, and GApps=${INCLUDE_GAPPS} layout"
           fi
           [ -f "$OUT_DIR/fastboot-info.txt" ] && cp "$OUT_DIR/fastboot-info.txt" "$REL_DIR/"
 
@@ -670,6 +714,7 @@ jobs:
 
           printf '%s\n' \
             "lunch_variant=${LUNCH_VARIANT}" \
+            "include_gapps=${INCLUDE_GAPPS}" \
             "dexpreopt_mode=${DEXPREOPT_MODE}" \
             "extra_prune=${{ github.event.inputs.extra_prune || false }}" \
             "squashfs_prebuilts=${{ github.event.inputs.squashfs_prebuilts || false }}" \
@@ -681,7 +726,7 @@ jobs:
           ls -lh "$REL_DIR"
           {
             echo "## LineageOS 21.0 System Partitions Summary"
-            echo "- Variant: \`${LUNCH_VARIANT}\` | Dexpreopt: \`${DEXPREOPT_MODE}\` | Extra prune: \`${{ github.event.inputs.extra_prune || false }}\`"
+            echo "- Variant: \`${LUNCH_VARIANT}\` | GApps: \`${INCLUDE_GAPPS}\` | Dexpreopt: \`${DEXPREOPT_MODE}\` | Extra prune: \`${{ github.event.inputs.extra_prune || false }}\`"
             echo '```'
             cat "$REL_DIR/SHA256SUMS.txt"
             echo '```'
@@ -693,6 +738,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REL_TAG: ci-system-${{ github.run_id }}
           REL_DIR: ${{ github.workspace }}/release-assets
+          INCLUDE_GAPPS: ${{ inputs.include_gapps }}
         run: |
           python3 - <<'PY'
           import json, os, subprocess, urllib.request
@@ -702,14 +748,15 @@ jobs:
           token = os.environ["GH_TOKEN"]
           sha = os.environ["GITHUB_SHA"]
           run_id = os.environ["GITHUB_RUN_ID"]
-          tag = f"{os.environ['REL_TAG']}-{sha[:7]}"
+          variant = "gapps" if os.environ.get("INCLUDE_GAPPS") == "true" else "vanilla"
+          tag = f"{os.environ['REL_TAG']}-{sha[:7]}-{variant}"
           rel_dir = Path(os.environ["REL_DIR"])
 
           payload = json.dumps({
               "tag_name": tag,
               "target_commitish": sha,
               "name": f"LineageOS 21.0 System CI ({tag})",
-              "body": f"Automated 8x16 Namespace system partition build for `{sha[:7]}` (run {run_id}).",
+              "body": f"Automated 8x16 Namespace system partition build ({variant}) for `{sha[:7]}` (run {run_id}).",
               "draft": False,
               "prerelease": True,
           }).encode()

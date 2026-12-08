@@ -17,7 +17,7 @@ on:
       alpha_tag:
         description: "Release tag holding unchanged alpha super/dlkm partitions"
         required: false
-        default: "lineage-21.0-20261127-alpha"
+        default: "lineage-21.0-alpha"
       runner:
         description: "Runner backend (namespace-8x16 trial default, github-free public fallback)"
         required: false
@@ -273,10 +273,15 @@ jobs:
             "$WORK/device/mediatek/sepolicy_vndr"
 
       - name: Build bootimage, initbootimage, and vendorbootimage
+        env:
+          BUILD_USERNAME: BangerSoul
+          BUILD_HOSTNAME: poplar-ci
         run: |
           cd "$HOME/work"
           export LC_ALL=C
           export ALLOW_MISSING_DEPENDENCIES=true
+          export BUILD_USERNAME=BangerSoul
+          export BUILD_HOSTNAME=poplar-ci
           export GOGC=50
           export GOMAXPROCS=2
           set +e +u
@@ -328,7 +333,7 @@ jobs:
 
           cp "$OUT_DIR/boot.img" "$OUT_DIR/init_boot.img" "$OUT_DIR/vendor_boot.img" "$ART_DIR/"
 
-          ALPHA_TAG="${{ github.event.inputs.alpha_tag || 'lineage-21.0-20261127-alpha' }}"
+          ALPHA_TAG="${{ github.event.inputs.alpha_tag || 'lineage-21.0-alpha' }}"
           DL_BASE="https://github.com/BangerSoul/android_device_lenovo_poplar/releases/download/$ALPHA_TAG"
           for img in odm_dlkm.img product.img system_dlkm.img vendor_dlkm.img; do
             curl -fsSL "$DL_BASE/$img" -o "/tmp/alpha_dl/$img"

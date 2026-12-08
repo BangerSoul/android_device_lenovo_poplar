@@ -1,2 +1,4 @@
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
+# SPDX-License-Identifier: Apache-2.0
 # Dolby DMS HIDL service context
 vendor.dolby.hardware.dms::IDms          u:object_r:hal_dms_hwservice:s0

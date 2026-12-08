@@ -1,2 +1,4 @@
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
+# SPDX-License-Identifier: Apache-2.0
 # Device block types for Lenovo TB311FU (poplar)
 type lenovocust_block_device, dev_type;

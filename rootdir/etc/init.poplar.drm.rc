@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
+# SPDX-License-Identifier: Apache-2.0
 # Fall back to Widevine L3 on unlocked bootloaders where OEMCrypto keybox verification fails (oemError=28).
 # Runs in main init (/system_ext/etc/init -> u:r:init:s0) which is permitted to set drm_forcel3_prop.
 on early-boot && property:ro.boot.verifiedbootstate=orange
