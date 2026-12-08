@@ -102,13 +102,19 @@ jobs:
           sudo rm -rf /var/lib/apt/lists/*
           SWAP_TARGET="/ci-swapfile"
           SWAP_GB=4
+          ROOT_AVAIL_GB=$(df -BG --output=avail / 2>/dev/null | awk 'NR==2{gsub(/G/,""); print $1+0}' || echo 0)
           MNT_AVAIL_GB=$(df -BG --output=avail /mnt 2>/dev/null | awk 'NR==2{gsub(/G/,""); print $1+0}' || echo 0)
           if [ -d /namespace/scratch ]; then
             SWAP_TARGET="/namespace/scratch/swapfile"
-            SWAP_GB=8
+            SWAP_GB=12
+          elif [ "$MNT_AVAIL_GB" -ge 30 ]; then
+            SWAP_TARGET="/mnt/ci-swapfile"
+            SWAP_GB=12
           elif [ "$MNT_AVAIL_GB" -ge 10 ]; then
             SWAP_TARGET="/mnt/ci-swapfile"
             SWAP_GB=6
+          elif [ "$ROOT_AVAIL_GB" -ge 40 ]; then
+            SWAP_GB=12
           fi
           if [ ! -f "$SWAP_TARGET" ]; then
             sudo fallocate -l "${SWAP_GB}G" "$SWAP_TARGET" || sudo dd if=/dev/zero of="$SWAP_TARGET" bs=1M count="$((SWAP_GB * 1024))" status=none
@@ -167,6 +173,25 @@ jobs:
             https://raw.githubusercontent.com/minimal-manifest-twrp/platform_manifest_twrp_aosp/twrp-14.1/remove-minimal.xml \
             | sed 's/<remove-project /<remove-project optional="true" /g' \
             > .repo/local_manifests/prune-unused.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          p = ".repo/local_manifests/prune-unused.xml"
+          tree = ET.parse(p)
+          root = tree.getroot()
+          seen = {e.get("path") for e in root.findall("remove-project") if e.get("path")}
+          for heavy in (
+              "prebuilts/abi-dumps/ndk",
+              "prebuilts/abi-dumps/platform",
+              "prebuilts/abi-dumps/vndk",
+              "prebuilts/clang/kernel/linux-x86/clang-r416183b",
+              "prebuilts/gradle-plugin",
+              "cts",
+          ):
+              if heavy not in seen:
+                  ET.SubElement(root, "remove-project", {"path": heavy, "optional": "true"})
+          ET.indent(root, space="    ")
+          tree.write(p, encoding="utf-8", xml_declaration=True)
+          PY
           repo sync -c -j8 --no-tags --no-clone-bundle --force-sync --optimized-fetch
           python3 - <<'PY'
           from pathlib import Path
@@ -190,7 +215,14 @@ jobs:
                   print("Applied TeamWin/AOSP e2019ec guard to build/soong/java/ravenwood.go")
           PY
           rm -rf .repo/project-objects .repo/projects .repo/repo .repo/manifests.git .repo/TRACE_FILE \
-            prebuilts/rust/darwin-x86 prebuilts/rust/windows-x86 prebuilts/android-emulator
+            prebuilts/abi-dumps \
+            prebuilts/rust/darwin-x86 prebuilts/rust/windows-x86 prebuilts/rust/linux-musl-x86 \
+            prebuilts/rust/linux-x86/1.73.0 prebuilts/rust/linux-x86/1.74.1 \
+            prebuilts/clang/host/linux-x86/clang-r498229b \
+            prebuilts/clang/host/linux-x86/clang-r487747c \
+            prebuilts/clang/host/linux-x86/clang-r475365b \
+            prebuilts/clang/host/linux-x86/clang-r450784e \
+            prebuilts/android-emulator
 
       - name: Stage poplar device, vendor, and kernel trees
         run: |
@@ -215,22 +247,57 @@ jobs:
         env:
           BUILD_USERNAME: BangerSoul
           BUILD_HOSTNAME: poplar-ci
+          GOGC: "35"
+          GOMEMLIMIT: "10GiB"
+          GOMAXPROCS: "2"
+          SOONG_UNBUFFERED_OUTPUT: "1"
+          CLANG_DEFAULT_DEBUG_LEVEL: "debug_level_0"
+          NINJA_HIGHMEM_NUM_JOBS: "1"
         run: |
           cd "$HOME/work"
           export BUILD_USERNAME=BangerSoul
           export BUILD_HOSTNAME=poplar-ci
           export USE_CCACHE=1
-          export GOGC=50
+          export GOGC=35
+          export GOMEMLIMIT=10GiB
           export GOMAXPROCS=2
+          export SOONG_UNBUFFERED_OUTPUT=1
+          export CLANG_DEFAULT_DEBUG_LEVEL=debug_level_0
+          export NINJA_HIGHMEM_NUM_JOBS=1
           export RECOVERY_VARIANT="${{ matrix.variant }}"
           export ALLOW_MISSING_DEPENDENCIES=true
-          if [ "${{ matrix.variant }}" = "twrp" ]; then
-            bash device/lenovo/poplar/recovery/build-twrp.sh --lunch twrp_poplar-eng --jobs "$(nproc)"
-          elif [ "${{ matrix.variant }}" = "orangefox" ]; then
-            bash device/lenovo/poplar/recovery/build-orangefox.sh --lunch twrp_poplar-eng --jobs "$(nproc)"
-          else
-            bash device/lenovo/poplar/recovery/build-aosp.sh --lunch aosp_poplar-userdebug --jobs "$(nproc)"
+
+          (
+            while true; do
+              sleep 120
+              echo "[ci-mon $(date -u +%H:%M:%SZ)] disk=$(df -h / | awk 'NR==2{print $4"/"$2" ("$5")"}') mem=$(free -m | awk '/Mem:/{print $3"/"$2"M"}') swap=$(free -m | awk '/Swap:/{print $3"/"$2"M"}')"
+            done
+          ) &
+          MON_PID=$!
+          trap 'kill "$MON_PID" 2>/dev/null || true' EXIT
+          renice -n 10 -p $$ >/dev/null 2>&1 || true
+          ionice -c 2 -n 7 -p $$ >/dev/null 2>&1 || true
+
+          MEM_GB=$(awk '/MemTotal:/ {printf "%d", $2/1024/1024}' /proc/meminfo 2>/dev/null || echo 16)
+          BUILD_JOBS="$(nproc)"
+          if [ "${{ matrix.variant }}" = "aosp" ] && [ "$MEM_GB" -lt 24 ]; then
+            BUILD_JOBS=2
           fi
+
+          if [ "${{ matrix.variant }}" = "twrp" ]; then
+            bash device/lenovo/poplar/recovery/build-twrp.sh --lunch twrp_poplar-eng --jobs "$BUILD_JOBS"
+          elif [ "${{ matrix.variant }}" = "orangefox" ]; then
+            bash device/lenovo/poplar/recovery/build-orangefox.sh --lunch twrp_poplar-eng --jobs "$BUILD_JOBS"
+          else
+            bash device/lenovo/poplar/recovery/build-aosp.sh --lunch aosp_poplar-userdebug --jobs "$BUILD_JOBS"
+          fi
+          build_rc=$?
+          kill "$MON_PID" 2>/dev/null || true
+          wait "$MON_PID" 2>/dev/null || true
+          trap - EXIT
+          df -h / /mnt /namespace/scratch 2>/dev/null || df -h
+          free -h
+          exit "$build_rc"
 
       - name: Package & verify Boot v4 vendor_boot.img
         run: |
