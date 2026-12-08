@@ -109,7 +109,6 @@ service init_thh_rec /vendor/bin/init_thh startload
     seclabel u:r:recovery:s0
 
 service vendor.thh-2-0 /vendor/bin/hw/vendor.microtrust.hardware.thh@2.0-service
-    interface vendor.microtrust.hardware.thh@2.0::IThhDevice default
     user root
     group root
     setenv LD_LIBRARY_PATH /vendor/lib64:/vendor/lib:/system/lib64:/system/lib:/sbin
