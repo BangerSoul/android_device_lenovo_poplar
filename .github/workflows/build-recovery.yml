@@ -61,6 +61,8 @@ on:
       - "aosp_poplar.mk"
       - "lineage_poplar.mk"
       - "recovery.fstab"
+      - "vendor.prop"
+      - "system.prop"
       - "prebuilt/**"
       - "recovery/**"
       - ".github/workflows/build-recovery.yml"

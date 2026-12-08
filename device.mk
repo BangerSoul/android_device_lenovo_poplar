@@ -87,28 +87,66 @@ PRODUCT_COPY_FILES += \
     $(foreach mod,$(sort $(wildcard $(PREBUILT_RAMDISK_MODULES_DIR)/*.ko $(PREBUILT_RAMDISK_MODULES_DIR)/modules.*)),$(mod):$(TARGET_COPY_OUT_RECOVERY)/root/lib/modules/$(notdir $(mod)))
 endif
 
-# Inherit DVFS & thermal vendor modules into recovery ramdisk when vendor tree exists
+# Inherit DVFS & thermal vendor modules into vendor ramdisk when vendor tree exists
 ifneq ($(wildcard vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/CPU_DVFS.ko),)
 PRODUCT_COPY_FILES += \
     vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/CPU_DVFS.ko:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/lib/modules/CPU_DVFS.ko \
-    vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/thermal_monitor.ko:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/lib/modules/thermal_monitor.ko \
-    vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/CPU_DVFS.ko:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib/modules/CPU_DVFS.ko \
-    vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/thermal_monitor.ko:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib/modules/thermal_monitor.ko
+    vendor/lenovo/poplar/proprietary/vendor_dlkm/lib/modules/thermal_monitor.ko:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/lib/modules/thermal_monitor.ko
 endif
+
+# Beanpod TEE, Keymaster 4.1, Gatekeeper, THH 2.0 & VINTF manifests for TWRP/OrangeFox FBE decryption
+ifneq ($(filter $(RECOVERY_VARIANT),twrp orangefox),)
+BEANPOD_RECOVERY_VENDOR_LIBS := \
+    android.hardware.gatekeeper-V1-ndk_stk.so \
+    android.hardware.keymaster@3.0_stk.so \
+    android.hardware.keymaster@4.0_stk.so \
+    android.hardware.keymaster@4.1_stk.so \
+    android.hardware.security.keymint-V3-ndk_stk.so \
+    android.hardware.security.secureclock-V1-ndk_stk.so \
+    libTEECommon.so \
+    libbase_stk.so \
+    libcppbor.so \
+    libcppcose_rkp_stk.so \
+    libcrypto_stk.so \
+    libcutils_stk.so \
+    libcxx_stk.so \
+    libhardware_stk.so \
+    libhidlbase_stk.so \
+    libimsg_log.so \
+    libkeymaster41_stk.so \
+    libkeymaster4_1support_stk.so \
+    libkeymaster4_stk.so \
+    libkeymaster4support_stk.so \
+    libkeymaster_messages_stk.so \
+    libkeymaster_portable_stk.so \
+    libpuresoftkeymasterdevice_stk.so \
+    libsoft_attestation_cert_stk.so \
+    libteei_daemon_vfs.so \
+    libthhclient.so \
+    libutils_stk.so \
+    vendor.microtrust.hardware.thh@2.0.so
+
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/recovery/root/init.recovery.beanpod.rc:$(TARGET_COPY_OUT_RECOVERY)/root/init.recovery.beanpod.rc
 
 ifneq ($(wildcard vendor/lenovo/poplar/proprietary/vendor/bin/teei_daemon),)
 PRODUCT_COPY_FILES += \
     vendor/lenovo/poplar/proprietary/vendor/bin/teei_daemon:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/bin/teei_daemon \
     vendor/lenovo/poplar/proprietary/vendor/bin/init_thh:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/bin/init_thh \
-    vendor/lenovo/poplar/proprietary/vendor/lib64/libteei_daemon_vfs.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/libteei_daemon_vfs.so \
-    vendor/lenovo/poplar/proprietary/vendor/lib64/libimsg_log.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/libimsg_log.so \
-    vendor/lenovo/poplar/proprietary/vendor/lib64/vendor.microtrust.hardware.thh@2.0.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/vendor.microtrust.hardware.thh@2.0.so \
-    vendor/lenovo/poplar/proprietary/vendor/lib64/libcxx_stk.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/libcxx_stk.so \
-    vendor/lenovo/poplar/proprietary/vendor/lib64/libbase_stk.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/libbase_stk.so \
-    vendor/lenovo/poplar/proprietary/vendor/lib64/libcutils_stk.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/libcutils_stk.so \
-    vendor/lenovo/poplar/proprietary/vendor/lib64/libutils_stk.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/libutils_stk.so \
-    vendor/lenovo/poplar/proprietary/vendor/lib64/libhidlbase_stk.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/libhidlbase_stk.so \
+    vendor/lenovo/poplar/proprietary/vendor/bin/hw/android.hardware.keymaster@4.1-service.beanpod:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/bin/hw/android.hardware.keymaster@4.1-service.beanpod \
+    vendor/lenovo/poplar/proprietary/vendor/bin/hw/android.hardware.gatekeeper-service.beanpod:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/bin/hw/android.hardware.gatekeeper-service.beanpod \
+    vendor/lenovo/poplar/proprietary/vendor/bin/hw/vendor.microtrust.hardware.thh@2.0-service:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/bin/hw/vendor.microtrust.hardware.thh@2.0-service \
+    vendor/lenovo/poplar/proprietary/vendor/lib64/hw/kmsetkey.beanpod.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/hw/kmsetkey.beanpod.so \
+    vendor/lenovo/poplar/proprietary/vendor/lib64/hw/id_attestation.beanpod.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/hw/id_attestation.beanpod.so \
+    $(LOCAL_PATH)/recovery/vintf/android.hardware.keymaster@4.1-service.beanpod.xml:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/etc/vintf/manifest/android.hardware.keymaster@4.1-service.beanpod.xml \
+    vendor/lenovo/poplar/proprietary/vendor/etc/vintf/manifest/android.hardware.gatekeeper-service.beanpod.xml:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/etc/vintf/manifest/android.hardware.gatekeeper-service.beanpod.xml \
+    vendor/lenovo/poplar/proprietary/vendor/etc/vintf/manifest/manifest_thh.xml:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/etc/vintf/manifest/manifest_thh.xml \
+    $(foreach lib,$(BEANPOD_RECOVERY_VENDOR_LIBS),vendor/lenovo/poplar/proprietary/vendor/lib64/$(lib):$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/$(lib)) \
     $(foreach ta,$(wildcard vendor/lenovo/poplar/proprietary/vendor/thh/ta/*),$(ta):$(TARGET_COPY_OUT_RECOVERY)/root/vendor/thh/ta/$(notdir $(ta)))
+endif
+else
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/recovery/root/init.recovery.beanpod.stub.rc:$(TARGET_COPY_OUT_RECOVERY)/root/init.recovery.beanpod.rc
 endif
 
 # Permissions & OS packages (included cleanly; ignored cleanly in minimal recovery builds)

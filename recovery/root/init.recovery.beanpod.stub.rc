@@ -1,0 +1,3 @@
+# Copyright (C) 2026 Azmathulla Shaik (@BangerSoul)
+# SPDX-License-Identifier: Apache-2.0
+# No-op stub for AOSP recovery (Beanpod Keymaster/Gatekeeper HALs only run in TWRP/OrangeFox)

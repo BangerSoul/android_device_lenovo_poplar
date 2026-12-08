@@ -25,3 +25,11 @@ persist.sys.brightness.max=4095
 ro.hardware.egl=mali
 ro.hardware.vulkan=mali
 debug.hwui.renderer=skiavk
+
+# USB & ADB
+persist.adb.nonblocking_ffs=1
+
+# TEE / Security (Beanpod)
+ro.hardware.kmsetkey=beanpod
+ro.hardware.gatekeeper=beanpod
+ro.vendor.mtk_microtrust_tee_support=1

@@ -2,8 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Recovery initialization for Lenovo Tab (TB311FU / XT2573-1 / poplar - MediaTek MT8786 / MT6768)
 
+import /init.recovery.beanpod.rc
+
 on early-init
     # Prepare MediaTek ConfigFS USB stack (Linux 6.6 GKI drops legacy android_usb)
+    write /sys/module/musb_hdrc/parameters/kernel_init_done 1
     setprop sys.usb.configfs 1
     setprop sys.usb.controller "musb-hdrc"
     setprop sys.usb.ffs.aio_compat 0
@@ -46,25 +49,9 @@ on post-fs
     symlink /dev/block/mmcblk0boot0 /dev/block/by-name/preloader_raw_a
     symlink /dev/block/mmcblk0boot1 /dev/block/by-name/preloader_raw_b
 
-on early-boot
-    # Load optional vendor thermal/DVFS modules if staged
-    insmod /vendor/lib/modules/CPU_DVFS.ko
-    insmod /vendor/lib/modules/thermal_monitor.ko
-
-on boot
-    # Initialize TrustKernel / Beanpod TEE daemon if staged for FBE keystore/keymaster
-    start teei_daemon_rec
-
 service watchdogd /system/bin/watchdogd 10 20
     user root
     group root
     disabled
     oneshot
     seclabel u:r:watchdogd:s0
-
-service teei_daemon_rec /vendor/bin/teei_daemon
-    user root
-    group root
-    disabled
-    oneshot
-    seclabel u:r:recovery:s0
