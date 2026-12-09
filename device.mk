@@ -138,9 +138,10 @@ PRODUCT_COPY_FILES += \
     vendor/lenovo/poplar/proprietary/vendor/bin/hw/vendor.microtrust.hardware.thh@2.0-service:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/bin/hw/vendor.microtrust.hardware.thh@2.0-service \
     vendor/lenovo/poplar/proprietary/vendor/lib64/hw/kmsetkey.beanpod.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/hw/kmsetkey.beanpod.so \
     vendor/lenovo/poplar/proprietary/vendor/lib64/hw/id_attestation.beanpod.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/hw/id_attestation.beanpod.so \
+    $(LOCAL_PATH)/recovery/vintf/manifest.xml:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/etc/vintf/manifest.xml \
     $(LOCAL_PATH)/recovery/vintf/android.hardware.keymaster@4.1-service.beanpod.xml:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/etc/vintf/manifest/android.hardware.keymaster@4.1-service.beanpod.xml \
-    vendor/lenovo/poplar/proprietary/vendor/etc/vintf/manifest/android.hardware.gatekeeper-service.beanpod.xml:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/etc/vintf/manifest/android.hardware.gatekeeper-service.beanpod.xml \
-    vendor/lenovo/poplar/proprietary/vendor/etc/vintf/manifest/manifest_thh.xml:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/etc/vintf/manifest/manifest_thh.xml \
+    $(LOCAL_PATH)/recovery/vintf/android.hardware.gatekeeper-service.beanpod.xml:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/etc/vintf/manifest/android.hardware.gatekeeper-service.beanpod.xml \
+    $(LOCAL_PATH)/recovery/vintf/manifest_thh.xml:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/etc/vintf/manifest/manifest_thh.xml \
     $(foreach lib,$(BEANPOD_RECOVERY_VENDOR_LIBS),vendor/lenovo/poplar/proprietary/vendor/lib64/$(lib):$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib64/$(lib)) \
     $(foreach ta,$(wildcard vendor/lenovo/poplar/proprietary/vendor/thh/ta/*),$(ta):$(TARGET_COPY_OUT_RECOVERY)/root/vendor/thh/ta/$(notdir $(ta)))
 endif
